@@ -4,7 +4,8 @@ A 360° video platform for iOS and Android. One admin publishes live 360°
 streams (Insta360 → YouTube Live 360), recorded 360° videos, and replays;
 everyone else watches, either by moving their phone or in VR Cardboard mode.
 
-![Phase 1 screens](screenshots/phase1_overview.png)
+![Sign-in screens](screenshots/phase1_overview.png)
+![Home, player and admin panel](screenshots/phases2to5_overview.png)
 
 ## Quick start
 

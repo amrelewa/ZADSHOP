@@ -49,6 +49,10 @@ dependencies:
     sdk: flutter
   image_picker: ^1.2.4
   package_info_plus: ^10.2.2
+  webview_flutter: ^4.14.1
+  sensors_plus: ^7.1.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
 
 dev_dependencies:
   flutter_test:
@@ -78,6 +82,11 @@ flutter:
 
   assets:
     - assets/branding/
+    - assets/player/
+    - assets/demo/
+
+  shaders:
+    - shaders/equirect.frag
 
   fonts:
     # Bundled so Arabic looks identical on iOS and Android (SIL OFL licence).

@@ -61,10 +61,11 @@ class ProfileScreen extends ConsumerWidget {
             ),
             if (isAdmin)
               ListTile(
+                key: const Key('open_admin'),
                 leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.primary),
                 title: Text(l.adminPanel),
-                subtitle: Text(l.comingInPhase(4)),
-                enabled: false,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push(Routes.admin),
               ),
           ]),
           const SizedBox(height: 16),

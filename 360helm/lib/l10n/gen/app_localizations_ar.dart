@@ -254,4 +254,291 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get firebaseNotConfiguredBody =>
       'شغّل الأمر flutterfire configure من مجلد المشروع ثم أعد تشغيل التطبيق. راجع docs/SETUP.md، الخطوة 2.';
+
+  @override
+  String get liveNow => 'مباشر الآن';
+
+  @override
+  String get live => 'مباشر';
+
+  @override
+  String get replay => 'إعادة';
+
+  @override
+  String get upcoming => 'قريباً';
+
+  @override
+  String get watchNow => 'شاهد الآن';
+
+  @override
+  String get featured => 'مميز';
+
+  @override
+  String get seeAll => 'عرض الكل';
+
+  @override
+  String viewers(int count) {
+    return '$count يشاهدون الآن';
+  }
+
+  @override
+  String get noContentTitle => 'لا يوجد محتوى بعد';
+
+  @override
+  String get noContentBody => 'فيديوهات 360° جديدة في الطريق.';
+
+  @override
+  String get noContentAdminBody => 'أضف الأقسام والفيديوهات من لوحة التحكم.';
+
+  @override
+  String get searchHint => 'ابحث عن فيديو أو قسم…';
+
+  @override
+  String searchEmpty(String query) {
+    return 'لا توجد نتائج لـ \"$query\"';
+  }
+
+  @override
+  String get searchPrompt =>
+      'ابحث عن الحفلات والسيارات والسفر وغيرها بتقنية 360°';
+
+  @override
+  String get categoryEmpty => 'لا توجد فيديوهات في هذا القسم بعد.';
+
+  @override
+  String get retry => 'إعادة المحاولة';
+
+  @override
+  String get loadError => 'تعذّر تحميل المحتوى. تحقق من اتصالك.';
+
+  @override
+  String get gyroOn => 'التحكم بالحركة مفعّل';
+
+  @override
+  String get gyroOff => 'التحكم بالحركة متوقف';
+
+  @override
+  String get gyroUnavailable => 'مستشعرات الحركة غير متاحة هنا';
+
+  @override
+  String get vrMode => 'وضع الواقع الافتراضي';
+
+  @override
+  String get vrHint => 'ضع هاتفك في نظارة Cardboard';
+
+  @override
+  String get vrUnsupportedYoutube =>
+      'وضع VR غير متاح لبث YouTube. حرّك هاتفك لتنظر حولك.';
+
+  @override
+  String get recenter => 'إعادة التوسيط';
+
+  @override
+  String get videoUnavailable => 'هذا الفيديو غير متاح';
+
+  @override
+  String get playerError => 'تعذّر التشغيل. حاول مرة أخرى.';
+
+  @override
+  String get dragToLook => 'اسحب أو حرّك هاتفك لتنظر حولك';
+
+  @override
+  String get playerNotSupportedWeb =>
+      'تشغيل الفيديو متاح في تطبيقي iOS وAndroid.';
+
+  @override
+  String get content => 'المحتوى';
+
+  @override
+  String get categories => 'الأقسام';
+
+  @override
+  String get liveControl => 'البث';
+
+  @override
+  String get addCategory => 'قسم جديد';
+
+  @override
+  String get editCategory => 'تعديل القسم';
+
+  @override
+  String get nameEn => 'الاسم (إنجليزي)';
+
+  @override
+  String get nameAr => 'الاسم (عربي)';
+
+  @override
+  String get icon => 'الأيقونة';
+
+  @override
+  String get coverImage => 'صورة الغلاف';
+
+  @override
+  String get chooseImage => 'اختر صورة';
+
+  @override
+  String get visibleToViewers => 'ظاهر للمشاهدين';
+
+  @override
+  String get delete => 'حذف';
+
+  @override
+  String deleteConfirm(String name) {
+    return 'حذف \"$name\"؟ لا يمكن التراجع.';
+  }
+
+  @override
+  String categoryHasVideos(int count) {
+    return 'انقل أو احذف فيديوهاته ($count) أولاً.';
+  }
+
+  @override
+  String get reorderHint => 'اسحب ≡ لإعادة الترتيب';
+
+  @override
+  String get addVideo => 'فيديو جديد';
+
+  @override
+  String get editVideo => 'تعديل الفيديو';
+
+  @override
+  String get fieldTitle => 'العنوان';
+
+  @override
+  String get fieldTitleAr => 'العنوان بالعربي (اختياري)';
+
+  @override
+  String get fieldDescription => 'الوصف';
+
+  @override
+  String get fieldDescriptionAr => 'الوصف بالعربي (اختياري)';
+
+  @override
+  String get fieldCategory => 'القسم';
+
+  @override
+  String get fieldType => 'النوع';
+
+  @override
+  String get typeLive => 'بث مباشر';
+
+  @override
+  String get typeRecorded => 'مسجّل';
+
+  @override
+  String get sourceLabel => 'مصدر الفيديو';
+
+  @override
+  String get sourceYoutube => 'YouTube';
+
+  @override
+  String get sourceStream => 'خادمي';
+
+  @override
+  String get youtubeField => 'رابط YouTube أو معرّف الفيديو';
+
+  @override
+  String get youtubeInvalid => 'الصق رابط YouTube أو معرّف الفيديو (11 حرفاً)';
+
+  @override
+  String get streamUrl => 'رابط البث (.m3u8 أو .mp4)';
+
+  @override
+  String get urlInvalid => 'أدخل رابط https:// صحيحاً';
+
+  @override
+  String get stereoLabel => 'صيغة 360';
+
+  @override
+  String get stereoMono => 'أحادي';
+
+  @override
+  String get stereoTopBottom => '3D أعلى/أسفل';
+
+  @override
+  String get stereoLeftRight => '3D جنباً إلى جنب';
+
+  @override
+  String get thumbnail => 'الصورة المصغّرة';
+
+  @override
+  String get thumbnailAuto => 'إن لم تختر صورة، تُستخدم صورة YouTube.';
+
+  @override
+  String get featuredSwitch => 'مميز في الرئيسية';
+
+  @override
+  String get publishedSwitch => 'منشور';
+
+  @override
+  String get publishedHint => 'المسودات تظهر لك فقط';
+
+  @override
+  String get draft => 'مسودة';
+
+  @override
+  String get saved => 'تم الحفظ';
+
+  @override
+  String get deleted => 'تم الحذف';
+
+  @override
+  String get goLive => 'ابدأ البث';
+
+  @override
+  String get endLive => 'إنهاء البث';
+
+  @override
+  String goLiveConfirm(String title) {
+    return 'بدء بث \"$title\" الآن؟';
+  }
+
+  @override
+  String endLiveConfirm(String title) {
+    return 'إنهاء \"$title\"؟ سيبقى متاحاً كإعادة.';
+  }
+
+  @override
+  String get youAreLive => 'أنت على الهواء';
+
+  @override
+  String get notLive => 'لا يوجد بث حالياً';
+
+  @override
+  String get sendNotification => 'إرسال إشعار';
+
+  @override
+  String get notifTitle => 'العنوان';
+
+  @override
+  String get notifBody => 'الرسالة';
+
+  @override
+  String get notifDefaultTitle => '360HELM على الهواء الآن 🔴';
+
+  @override
+  String get notificationQueued => 'تم إرسال الإشعار لكل المستخدمين';
+
+  @override
+  String get send => 'إرسال';
+
+  @override
+  String get noCategoriesYet => 'أنشئ قسماً أولاً.';
+
+  @override
+  String get liveHowTo =>
+      '1. ابدأ البث من Insta360 إلى YouTube Live بتقنية 360°.\n2. أنشئ هنا فيديو من نوع «بث مباشر» برابط YouTube.\n3. اضغط «ابدأ البث» ثم أرسل الإشعار.\n4. عند الانتهاء اضغط «إنهاء البث» — وسيصبح إعادة تلقائياً.';
+
+  @override
+  String get uploadFailed => 'فشل رفع الصورة';
+
+  @override
+  String get liveVideos => 'فيديوهات البث';
+
+  @override
+  String get noLiveVideos =>
+      'لا توجد فيديوهات بث بعد. أنشئ واحداً من «المحتوى» بنوع «بث مباشر».';
+
+  @override
+  String get notificationsTitle => 'إشعارات البث';
 }

@@ -2,17 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/admin/presentation/admin_home_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/phone_auth_screen.dart';
 import '../../features/auth/presentation/screens/sign_up_screen.dart';
-import '../../features/home/presentation/home_screen.dart';
+import '../../features/catalog/presentation/category_screen.dart';
+import '../../features/catalog/presentation/home_screen.dart';
+import '../../features/catalog/presentation/search_screen.dart';
 import '../../features/home/presentation/home_shell.dart';
-import '../../features/home/presentation/search_screen.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
+import '../../features/player/presentation/player_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import 'routes.dart';
@@ -24,6 +27,7 @@ String? resolveRedirect({
   required bool authLoading,
   required bool signedIn,
   required bool onboardingSeen,
+  bool isAdmin = false,
 }) {
   if (!splashDone || authLoading) return location == Routes.splash ? null : Routes.splash;
 
@@ -36,6 +40,8 @@ String? resolveRedirect({
   if (location == Routes.splash || location == Routes.onboarding || Routes.publicRoutes.contains(location)) {
     return Routes.home;
   }
+  // Admin panel: only for the admin (rules enforce writes server-side too).
+  if (location.startsWith(Routes.admin) && !isAdmin) return Routes.home;
   return null;
 }
 
@@ -47,6 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     ..listen(authStateProvider, bump)
     ..listen(onboardingSeenProvider, bump)
     ..listen(splashDoneProvider, bump)
+    ..listen(isAdminProvider, bump)
     ..onDispose(refresh.dispose);
 
   final router = GoRouter(
@@ -61,6 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         authLoading: auth.isLoading && !auth.hasValue,
         signedIn: auth.value != null,
         onboardingSeen: ref.read(onboardingSeenProvider),
+        isAdmin: ref.read(isAdminProvider).value ?? false,
       );
     },
     routes: [
@@ -70,6 +78,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.signUp, builder: (_, _) => const SignUpScreen()),
       GoRoute(path: Routes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
       GoRoute(path: Routes.phone, builder: (_, _) => const PhoneAuthScreen()),
+      GoRoute(
+        path: '/category/:id',
+        builder: (_, s) => CategoryScreen(categoryId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/watch/:id',
+        pageBuilder: (_, s) => _fade(s, PlayerScreen(videoId: s.pathParameters['id']!)),
+      ),
+      GoRoute(path: Routes.admin, builder: (_, _) => const AdminHomeScreen()),
       StatefulShellRoute.indexedStack(
         pageBuilder: (_, s, shell) => _fade(s, HomeShell(shell: shell)),
         branches: [

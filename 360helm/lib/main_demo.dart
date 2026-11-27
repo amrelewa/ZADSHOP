@@ -9,11 +9,17 @@ import 'app.dart';
 import 'core/providers/core_providers.dart';
 import 'core/theme/app_colors.dart';
 import 'demo/demo_auth_repository.dart';
+import 'demo/demo_catalog.dart';
+import 'features/admin/presentation/admin_providers.dart';
+import 'features/catalog/presentation/catalog_providers.dart';
+import 'features/live/data/push_notifications.dart';
+import 'features/live/presentation/push_binder.dart';
 import 'features/auth/presentation/auth_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance(); // browser localStorage
+  final catalog = DemoCatalog();
 
   runApp(
     ProviderScope(
@@ -21,6 +27,10 @@ Future<void> main() async {
         sharedPreferencesProvider.overrideWithValue(prefs),
         authRepositoryProvider.overrideWithValue(DemoAuthRepository()),
         userProfileProvider.overrideWith((ref) => Stream.value(null)),
+        catalogRepositoryProvider.overrideWithValue(catalog),
+        adminRepositoryProvider.overrideWithValue(catalog),
+        presenceRepositoryProvider.overrideWithValue(catalog),
+        pushNotificationsProvider.overrideWithValue(NoopPushNotifications()),
       ],
       child: const _PhoneFrame(child: Helm360App()),
     ),
@@ -40,7 +50,10 @@ class _PhoneFrame extends StatelessWidget {
         color: const Color(0xFF020305),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            // Desktop: show a phone-width column. Phones (any orientation): full screen.
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).shortestSide > 600 ? 430 : double.infinity,
+            ),
             child: Stack(
               children: [
                 Positioned.fill(child: child),

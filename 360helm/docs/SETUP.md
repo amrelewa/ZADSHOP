@@ -197,7 +197,50 @@ Connect it by cable → Xcode → *Runner → Signing & Capabilities* → your T
 Management → trust* the developer the first time; *Settings → Privacy &
 Security → Developer Mode → on*).
 
+## 10. Push notifications ("360HELM is live now")
+
+1. Do step 7 iOS 1–2 (upload the APNs key). Without it, iPhones get no pushes.
+2. Deploy the Cloud Function that sends the push (Blaze plan required, step 2.2):
+   ```bash
+   cd functions && npm install && cd ..
+   firebase deploy --only functions
+   ```
+3. Every phone that opens the app asks for notification permission and
+   subscribes to the topic `live`. In the app: **Admin panel → Live → Send
+   notification**. The function sends it and writes `sentAt` (or `error`) on
+   the `notifications/{id}` document. Check that document if a push doesn't arrive.
+4. Tapping the notification opens the live stream directly.
+
+## 11. Going live from your Insta360
+
+1. Insta360 app: **Live → YouTube**, choose **360°** and sign in with your
+   channel. On YouTube Studio, set the stream to **Public** or **Unlisted** and leave
+   **Allow embedding** on (the app plays it embedded).
+2. Start streaming, then copy the watch link (e.g. `https://youtube.com/live/AbC123xyz_0`).
+3. App: **Admin panel → Content → New video**: type **Live**, paste the
+   link, pick a category, then Save. It appears as **SOON**.
+4. **Live tab → Go live** (the LIVE NOW banner appears for everyone), then
+   **Send notification**.
+5. When you stop streaming, tap **End live**. It stays in its category as a
+   **REPLAY** (YouTube keeps the recording at the same link).
+
+Later, with your own server (Mux / AWS IVS), choose **Own server** and paste
+the `.m3u8` URL. Everything else stays the same, and VR split-screen works for
+those streams. The server must send `Access-Control-Allow-Origin: *`.
+
 ---
+
+## ✅ Phase 2–5 acceptance checklist
+
+- [ ] Admin panel: create 2–3 categories, reorder them by dragging, edit one cover image
+- [ ] Add a recorded YouTube 360 video (any public 360 video link) → it shows in its category row
+- [ ] Featured switch → appears in the Home carousel
+- [ ] Search finds it by English and Arabic title
+- [ ] Player: drag to look around, pinch to zoom, gyroscope button, recenter
+- [ ] Add a Live video, Go live → LIVE NOW banner + viewer count on another phone
+- [ ] Send notification → arrives on iPhone and Android (app closed); tapping it opens the stream
+- [ ] End live → banner disappears, video shows REPLAY
+- [ ] (Own server) an HLS stream plays and VR mode shows the split-screen
 
 ## ✅ Phase 1 acceptance checklist
 

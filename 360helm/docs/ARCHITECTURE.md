@@ -30,7 +30,15 @@ lib/
     │   ├── data/             FirebaseAuthRepository (implementation)
     │   └── presentation/     controllers (Riverpod) + screens
     ├── profile/              users/{uid} repository + profile screens
-    └── home/                 bottom-nav shell (Home / Search / Profile)
+    ├── home/                 bottom-nav shell (Home / Search / Profile)
+    ├── catalog/              Category, Video, VideoSource · Home, category grid, search
+    ├── player/               360 player: view controller, motion fusion, surfaces
+    ├── admin/                admin repository + panel (content, categories, live)
+    └── live/                 push notifications (FCM topic `live`)
+lib/demo/                     in-memory backend for the web preview + tests
+assets/player/player.html     in-app WebView player (YouTube IFrame API + WebGL 360 renderer)
+shaders/equirect.frag         Flutter GPU shader for 360° images
+functions/                    Cloud Function: notifications/{id} → FCM push
 ```
 
 Rule of thumb: **presentation → domain ← data**. Screens only know domain
@@ -38,15 +46,22 @@ interfaces (`AuthRepository`), so tests swap in fakes and future backends swap
 in without UI changes. Phases 2–5 add `features/catalog`, `features/player`,
 `features/admin` and `features/live` the same way.
 
-## Video layer (phase 3 preview)
+## Video layer
 
 ```
-VideoSource (domain)          sealed: YouTubeSource | HlsSource | MuxSource
-VideoPlayerAdapter (domain)   load / play / pause / yaw-pitch / isLive / dispose
- ├─ YouTube360Adapter         YouTube player, native 360 + gyroscope
- └─ Hls360Adapter (future)    video_player texture → sphere shader (+ Cardboard split)
-PlayerScreen (presentation)   gyro toggle, VR toggle, LIVE badge — talks to the adapter only
+VideoSource (domain, sealed)   YouTubeSource · StreamSource (HLS/MP4) · MuxSource · PanoramaImageSource
+PlayerViewController           yaw / pitch / fov, gyro, VR, play state: shared by every renderer
+MotionTracker                  gyroscope + accelerometer fusion (works in any phone orientation)
+Surfaces (one per renderer)
+ ├─ WebViewPlayerSurface       assets/player/player.html
+ │    ├─ YouTube → IFrame API, steered with setSphericalProperties (no VR split: YouTube draws the frames)
+ │    └─ HLS/MP4/Mux → our WebGL equirectangular renderer (+ Cardboard split, 3D top/bottom & side-by-side)
+ └─ PanoramaShaderSurface      Flutter fragment shader (360 photos, web preview)
+PlayerScreen                   gestures, gyro/VR/recenter buttons, LIVE badge + viewers, presence heartbeat
 ```
+
+Switching to your own server means only adding new videos with **Own server**
+in the admin form. No code changes.
 
 ## Testing
 
@@ -55,6 +70,7 @@ flutter analyze
 flutter test                                              # unit + full-app widget flows (fake backend)
 flutter test screenshots/ --update-goldens                # renders screenshots/out/*.png
 cd firebase/rules-test && npm install && npm test         # security rules on emulators
+cd functions && npm install && npm test                   # push message builder
 flutter run -d chrome -t lib/main_demo.dart               # web demo: real UI, in-memory sign-in (SMS code 123456)
 flutter build web -t lib/main_demo.dart --no-web-resources-cdn
 ```
@@ -63,9 +79,12 @@ flutter build web -t lib/main_demo.dart --no-web-resources-cdn
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Project setup, theme, EN/AR + RTL, splash, onboarding, auth (email, Google, Apple, phone OTP), profile, admin detection, rules | ✅ code complete — needs your Firebase setup (docs/SETUP.md) |
-| 2 | Home (LIVE NOW banner, featured, Netflix rows), category grid, search | next |
-| 3 | Full-screen 360 player, gyroscope, drag, VR Cardboard, video abstraction | |
-| 4 | Admin panel: categories CRUD + reorder, content CRUD, thumbnails, go live / end | |
-| 5 | Live flow, viewer count, FCM push "360HELM is live now" (Cloud Function) | |
-| later | RevenueCat premium, own streaming server (Mux / AWS IVS) | structure ready |
+| 1 | Project setup, theme, EN/AR + RTL, splash, onboarding, auth (email, Google, Apple, phone OTP), profile, admin detection, rules | ✅ |
+| 2 | Home (LIVE NOW banner, featured, Netflix rows), category grid, search | ✅ |
+| 3 | Full-screen 360 player, gyroscope, drag/pinch, VR Cardboard, video abstraction | ✅ |
+| 4 | Admin panel: categories CRUD + reorder, content CRUD, thumbnails, go live / end | ✅ |
+| 5 | Live flow, viewer count, FCM push "360HELM is live now" (Cloud Function) | ✅ |
+| later | RevenueCat premium (`access` field + `isPremium` ready), own streaming server (already supported as "Own server") | structure ready |
+
+All phases are code-complete and tested here (unit, widget, rules, browser).
+They still need checking on real phones with your Firebase project (docs/SETUP.md checklists).

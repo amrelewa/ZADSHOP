@@ -12,8 +12,10 @@ abstract final class Routes {
   static const profile = '/profile';
   static const editProfile = '/profile/edit';
 
-  // Phase 4
   static const admin = '/admin';
+
+  static String category(String id) => '/category/$id';
+  static String watch(String id) => '/watch/$id';
 
   /// Screens a signed-out user is allowed to see.
   static const publicRoutes = {login, signUp, forgotPassword, phone};

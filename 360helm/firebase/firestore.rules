@@ -62,9 +62,18 @@ service cloud.firestore {
       // `isPublished == true` (the app does), otherwise they're rejected.
       allow read: if isAdmin() || (signedIn() && resource.data.isPublished == true);
       allow write: if isAdmin();
+
+      // Live presence (viewer count): one doc per viewer, heartbeat only.
+      match /viewers/{uid} {
+        allow read: if signedIn();
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['lastSeen'])
+          && request.resource.data.lastSeen == request.time;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
     }
 
-    // Singleton docs such as app_config/live (current live stream pointer).
+    // Singleton config docs (reserved for future settings).
     match /app_config/{docId} {
       allow read: if signedIn();
       allow write: if isAdmin();

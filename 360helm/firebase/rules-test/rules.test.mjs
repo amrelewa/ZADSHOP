@@ -104,6 +104,24 @@ describe('content', () => {
   });
 });
 
+describe('live presence', () => {
+  const vref = (db, uid) => doc(db, `videos/pub/viewers/${uid}`);
+  it('viewer writes only their own heartbeat with server time', async () => {
+    await assertSucceeds(setDoc(vref(viewer(), 'alice'), { lastSeen: serverTimestamp() }));
+    await assertFails(setDoc(vref(viewer(), 'bob'), { lastSeen: serverTimestamp() }));
+    await assertFails(setDoc(vref(viewer(), 'alice'), { lastSeen: new Date(0) }));
+    await assertFails(setDoc(vref(viewer(), 'alice'), { lastSeen: serverTimestamp(), extra: 1 }));
+  });
+  it('signed-in users can count viewers; anonymous cannot', async () => {
+    await assertSucceeds(getDocs(collection(viewer(), 'videos/pub/viewers')));
+    await assertFails(getDocs(collection(anon(), 'videos/pub/viewers')));
+  });
+  it('viewer can leave', async () => {
+    await assertSucceeds(setDoc(vref(viewer(), 'alice'), { lastSeen: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(vref(viewer(), 'alice')));
+  });
+});
+
 describe('storage', () => {
   const st = (uid, claims) => (uid ? env.authenticatedContext(uid, claims) : env.unauthenticatedContext()).storage();
   const img = { contentType: 'image/png' };

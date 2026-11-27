@@ -255,4 +255,293 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get firebaseNotConfiguredBody =>
       'Run `flutterfire configure` from the project folder, then restart the app. See docs/SETUP.md, step 2.';
+
+  @override
+  String get liveNow => 'LIVE NOW';
+
+  @override
+  String get live => 'LIVE';
+
+  @override
+  String get replay => 'REPLAY';
+
+  @override
+  String get upcoming => 'SOON';
+
+  @override
+  String get watchNow => 'Watch now';
+
+  @override
+  String get featured => 'Featured';
+
+  @override
+  String get seeAll => 'See all';
+
+  @override
+  String viewers(int count) {
+    return '$count watching';
+  }
+
+  @override
+  String get noContentTitle => 'Nothing here yet';
+
+  @override
+  String get noContentBody => 'New 360° videos are on the way.';
+
+  @override
+  String get noContentAdminBody =>
+      'Add categories and videos from the admin panel.';
+
+  @override
+  String get searchHint => 'Search videos, categories…';
+
+  @override
+  String searchEmpty(String query) {
+    return 'No results for \"$query\"';
+  }
+
+  @override
+  String get searchPrompt => 'Find concerts, cars, travel and more in 360°';
+
+  @override
+  String get categoryEmpty => 'No videos in this category yet.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get loadError => 'Couldn\'t load content. Check your connection.';
+
+  @override
+  String get gyroOn => 'Motion control on';
+
+  @override
+  String get gyroOff => 'Motion control off';
+
+  @override
+  String get gyroUnavailable => 'Motion sensors aren\'t available here';
+
+  @override
+  String get vrMode => 'VR mode';
+
+  @override
+  String get vrHint => 'Put your phone in a Cardboard headset';
+
+  @override
+  String get vrUnsupportedYoutube =>
+      'VR split-screen isn\'t available for YouTube streams. Move your phone to look around.';
+
+  @override
+  String get recenter => 'Recenter';
+
+  @override
+  String get videoUnavailable => 'This video is unavailable';
+
+  @override
+  String get playerError => 'Playback failed. Please try again.';
+
+  @override
+  String get dragToLook => 'Drag or move your phone to look around';
+
+  @override
+  String get playerNotSupportedWeb =>
+      'Video playback runs in the iOS and Android apps.';
+
+  @override
+  String get content => 'Content';
+
+  @override
+  String get categories => 'Categories';
+
+  @override
+  String get liveControl => 'Live';
+
+  @override
+  String get addCategory => 'New category';
+
+  @override
+  String get editCategory => 'Edit category';
+
+  @override
+  String get nameEn => 'Name (English)';
+
+  @override
+  String get nameAr => 'Name (Arabic)';
+
+  @override
+  String get icon => 'Icon';
+
+  @override
+  String get coverImage => 'Cover image';
+
+  @override
+  String get chooseImage => 'Choose image';
+
+  @override
+  String get visibleToViewers => 'Visible to viewers';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String deleteConfirm(String name) {
+    return 'Delete \"$name\"? This can\'t be undone.';
+  }
+
+  @override
+  String categoryHasVideos(int count) {
+    return 'Move or delete its $count videos first.';
+  }
+
+  @override
+  String get reorderHint => 'Drag ≡ to reorder';
+
+  @override
+  String get addVideo => 'New video';
+
+  @override
+  String get editVideo => 'Edit video';
+
+  @override
+  String get fieldTitle => 'Title';
+
+  @override
+  String get fieldTitleAr => 'Title in Arabic (optional)';
+
+  @override
+  String get fieldDescription => 'Description';
+
+  @override
+  String get fieldDescriptionAr => 'Description in Arabic (optional)';
+
+  @override
+  String get fieldCategory => 'Category';
+
+  @override
+  String get fieldType => 'Type';
+
+  @override
+  String get typeLive => 'Live';
+
+  @override
+  String get typeRecorded => 'Recorded';
+
+  @override
+  String get sourceLabel => 'Video source';
+
+  @override
+  String get sourceYoutube => 'YouTube';
+
+  @override
+  String get sourceStream => 'Own server';
+
+  @override
+  String get youtubeField => 'YouTube link or video ID';
+
+  @override
+  String get youtubeInvalid =>
+      'Paste a YouTube link or the 11-character video ID';
+
+  @override
+  String get streamUrl => 'Stream URL (.m3u8 or .mp4)';
+
+  @override
+  String get urlInvalid => 'Enter a valid https:// link';
+
+  @override
+  String get stereoLabel => '360 format';
+
+  @override
+  String get stereoMono => 'Mono';
+
+  @override
+  String get stereoTopBottom => '3D top/bottom';
+
+  @override
+  String get stereoLeftRight => '3D side by side';
+
+  @override
+  String get thumbnail => 'Thumbnail';
+
+  @override
+  String get thumbnailAuto =>
+      'If you don\'t choose one, the YouTube thumbnail is used.';
+
+  @override
+  String get featuredSwitch => 'Featured on Home';
+
+  @override
+  String get publishedSwitch => 'Published';
+
+  @override
+  String get publishedHint => 'Drafts are only visible to you';
+
+  @override
+  String get draft => 'Draft';
+
+  @override
+  String get saved => 'Saved';
+
+  @override
+  String get deleted => 'Deleted';
+
+  @override
+  String get goLive => 'Go live';
+
+  @override
+  String get endLive => 'End live';
+
+  @override
+  String goLiveConfirm(String title) {
+    return 'Start \"$title\" live now?';
+  }
+
+  @override
+  String endLiveConfirm(String title) {
+    return 'End \"$title\"? It stays available as a replay.';
+  }
+
+  @override
+  String get youAreLive => 'You\'re live';
+
+  @override
+  String get notLive => 'You\'re not live';
+
+  @override
+  String get sendNotification => 'Send notification';
+
+  @override
+  String get notifTitle => 'Title';
+
+  @override
+  String get notifBody => 'Message';
+
+  @override
+  String get notifDefaultTitle => '360HELM is live now 🔴';
+
+  @override
+  String get notificationQueued => 'Notification sent to all users';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get noCategoriesYet => 'Create a category first.';
+
+  @override
+  String get liveHowTo =>
+      '1. Stream from your Insta360 to YouTube Live (360°).\n2. Create a Live video here with the YouTube link.\n3. Tap Go live, then send the notification.\n4. When you finish, tap End live — it becomes a replay.';
+
+  @override
+  String get uploadFailed => 'Image upload failed';
+
+  @override
+  String get liveVideos => 'Live videos';
+
+  @override
+  String get noLiveVideos =>
+      'No live videos yet. Create one in Content with type Live.';
+
+  @override
+  String get notificationsTitle => 'Live notifications';
 }

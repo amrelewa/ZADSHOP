@@ -1,0 +1,209 @@
+<!doctype html>
+<!--
+  360HELM in-app player (runs inside a WebView on iOS/Android).
+  Flutter drives it through window.helm.*; it reports back via HelmBridge.
+  Modes:
+    youtube — YouTube IFrame API; the view is steered with setSphericalProperties
+    stream  — our own WebGL equirectangular renderer for HLS / MP4 (VR capable)
+    image   — same renderer for a 360° photo
+  The literal HLS_JS placeholder below is replaced by hls.min.js at load time.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #yt, #yt iframe, canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  video, img { display: none; }
+</style>
+</head>
+<body>
+<div id="yt"></div>
+<canvas id="gl"></canvas>
+<video id="video" playsinline webkit-playsinline crossorigin="anonymous"></video>
+<script>/*HLS_JS*/</script>
+<script>
+(function () {
+  'use strict';
+  var bridge = function (type, data) {
+    var msg = Object.assign({ type: type }, data || {});
+    try { HelmBridge.postMessage(JSON.stringify(msg)); } catch (e) { /* not in app */ }
+  };
+  window.onerror = function (m) { bridge('error', { message: String(m) }); };
+
+  var S = { mode: null, yaw: 0, pitch: 0, fov: 95, vr: false, stereo: 'mono' };
+  var yt = null, ytReady = false;
+  var gl = null, prog = null, tex = null, source = null, raf = 0, hls = null;
+  var video = document.getElementById('video');
+  var canvas = document.getElementById('gl');
+
+  // ------------------------------------------------------------ YouTube
+  function loadYouTube(id) {
+    S.mode = 'youtube';
+    canvas.style.display = 'none';
+    window.onYouTubeIframeAPIReady = function () {
+      yt = new YT.Player('yt', {
+        videoId: id,
+        playerVars: { playsinline: 1, autoplay: 1, controls: 0, rel: 0, modestbranding: 1, fs: 0, origin: location.origin },
+        events: {
+          onReady: function (e) { ytReady = true; e.target.playVideo(); pushYouTubeView(); bridge('ready'); },
+          onStateChange: function (e) {
+            var map = { '-1': 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'loading' };
+            bridge('state', { state: map[e.data] || 'loading' });
+          },
+          onError: function (e) { bridge('error', { message: 'youtube:' + e.data }); }
+        }
+      });
+    };
+    var s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = function () { bridge('error', { message: 'youtube-api-load' }); };
+    document.head.appendChild(s);
+  }
+
+  // YouTube measures fov along the longer edge; ours is vertical.
+  function pushYouTubeView() {
+    if (!ytReady || !yt.setSphericalProperties) return;
+    var aspect = Math.max(innerWidth, innerHeight) / Math.min(innerWidth, innerHeight);
+    var vf = S.fov * Math.PI / 180;
+    var longFov = 2 * Math.atan(Math.tan(vf / 2) * (innerWidth >= innerHeight ? aspect : 1)) * 180 / Math.PI;
+    yt.setSphericalProperties({
+      yaw: ((S.yaw % 360) + 360) % 360,
+      pitch: Math.max(-90, Math.min(90, S.pitch)),
+      fov: Math.max(30, Math.min(120, longFov)),
+      enableOrientationSensor: false
+    });
+  }
+
+  // ------------------------------------------------------------ WebGL renderer
+  var VS = 'attribute vec2 p; varying vec2 v; void main(){ v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
+  var FS = [
+    'precision highp float;',
+    'uniform sampler2D tex; uniform vec2 res; uniform float yaw, pitch, fov; uniform vec4 rect;',
+    'varying vec2 v;',
+    'const float PI = 3.14159265359;',
+    'void main(){',
+    '  vec2 ndc = v * 2.0 - 1.0; float t = tan(fov * 0.5);',
+    '  vec3 d = normalize(vec3(ndc.x * t * res.x / res.y, ndc.y * t, -1.0));',
+    '  float cp = cos(pitch), sp = sin(pitch); d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);',
+    '  float cy = cos(yaw), sy = sin(yaw); d = vec3(d.x * cy - d.z * sy, d.y, d.x * sy + d.z * cy);',
+    '  vec2 uv = vec2(atan(d.x, -d.z) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / PI);',
+    '  gl_FragColor = texture2D(tex, rect.xy + uv * rect.zw);',
+    '}'
+  ].join('\n');
+
+  function initGL() {
+    if (gl) return true;
+    gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: false });
+    if (!gl) { bridge('error', { message: 'webgl-unavailable' }); return false; }
+    function sh(type, src) {
+      var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) bridge('error', { message: gl.getShaderInfoLog(s) });
+      return s;
+    }
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return true;
+  }
+
+  // Which part of the frame each eye uses.
+  function eyeRect(eye) {
+    if (S.stereo === 'topBottom') return eye === 1 ? [0, 0.5, 1, 0.5] : [0, 0, 1, 0.5];
+    if (S.stereo === 'leftRight') return eye === 1 ? [0.5, 0, 0.5, 1] : [0, 0, 0.5, 1];
+    return [0, 0, 1, 1];
+  }
+
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    var dpr = Math.min(devicePixelRatio || 1, 2);
+    var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    var ok = source && (source.tagName === 'IMG' ? source.complete && source.naturalWidth : source.readyState >= 2);
+    if (!ok) return;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source); }
+    catch (e) { bridge('error', { message: 'cors' }); cancelAnimationFrame(raf); return; }
+    var U = function (n) { return gl.getUniformLocation(prog, n); };
+    gl.uniform1f(U('yaw'), S.yaw * Math.PI / 180);
+    gl.uniform1f(U('pitch'), S.pitch * Math.PI / 180);
+    var eyes = S.vr ? 2 : 1;
+    for (var e = 0; e < eyes; e++) {
+      var vw = w / eyes;
+      gl.viewport(e * vw, 0, vw, h);
+      gl.uniform2f(U('res'), vw, h);
+      gl.uniform1f(U('fov'), (S.vr ? 90 : S.fov) * Math.PI / 180);
+      gl.uniform4fv(U('rect'), eyeRect(S.vr ? e : 0));
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+  }
+
+  function loadStream(url, stereo) {
+    S.mode = 'stream'; S.stereo = stereo || 'mono';
+    if (!initGL()) return;
+    source = video;
+    ['playing', 'pause', 'waiting', 'ended'].forEach(function (ev) {
+      video.addEventListener(ev, function () {
+        bridge('state', { state: { playing: 'playing', pause: 'paused', waiting: 'buffering', ended: 'ended' }[ev] });
+      });
+    });
+    video.addEventListener('loadeddata', function () { bridge('ready'); }, { once: true });
+    video.addEventListener('error', function () { bridge('error', { message: 'media:' + (video.error && video.error.code) }); });
+    var isHls = /\.m3u8(\?|$)/i.test(url);
+    if (isHls && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, lowLatencyMode: true });
+      hls.on(Hls.Events.ERROR, function (_, d) { if (d.fatal) bridge('error', { message: 'hls:' + d.details }); });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+    } else {
+      video.src = url;
+    }
+    video.play().catch(function () { bridge('state', { state: 'paused' }); });
+    cancelAnimationFrame(raf); frame();
+  }
+
+  function loadImage(url, stereo) {
+    S.mode = 'image'; S.stereo = stereo || 'mono';
+    if (!initGL()) return;
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () { bridge('ready'); };
+    img.onerror = function () { bridge('error', { message: 'image' }); };
+    img.src = url;
+    source = img;
+    cancelAnimationFrame(raf); frame();
+  }
+
+  // ------------------------------------------------------------ API for Flutter
+  window.helm = {
+    loadYouTube: loadYouTube,
+    loadStream: loadStream,
+    loadImage: loadImage,
+    setView: function (yaw, pitch, fov) {
+      S.yaw = yaw; S.pitch = pitch; S.fov = fov;
+      if (S.mode === 'youtube') pushYouTubeView();
+    },
+    setVr: function (on) { S.vr = !!on; },
+    play: function () { if (S.mode === 'youtube') { ytReady && yt.playVideo(); } else video.play(); },
+    pause: function () { if (S.mode === 'youtube') { ytReady && yt.pauseVideo(); } else video.pause(); }
+  };
+  bridge('loaded');
+})();
+</script>
+</body>
+</html>

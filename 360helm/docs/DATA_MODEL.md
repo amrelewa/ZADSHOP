@@ -9,7 +9,8 @@ users/{uid}                 viewer profile                       (owner r/w, adm
 admins/{uid}                admin allow-list (console-created)   (owner r, nobody writes)
 categories/{categoryId}     Concerts, Cars, Work, Travel…        (signed-in r, admin w)
 videos/{videoId}            recorded videos + lives + replays    (signed-in r if published, admin w)
-app_config/{docId}          singletons, e.g. app_config/live     (signed-in r, admin w)
+videos/{id}/viewers/{uid}   live presence heartbeat              (signed-in r, owner w)
+app_config/{docId}          reserved for future settings         (signed-in r, admin w)
 notifications/{id}          push requests → Cloud Function       (admin only)
 ```
 
@@ -81,16 +82,20 @@ The app maps `source.provider` → a `VideoSource` implementation behind one
 `VideoPlayerAdapter` interface (phase 3). Adding Mux/IVS = one new adapter
 class + admin form option; screens, Firestore queries and rules don't change.
 
-## `app_config/live` — phase 5
+## How the app reads the catalog
 
-| field | type | notes |
-|---|---|---|
-| videoId | string? | the video currently live (null when off-air) |
-| updatedAt | timestamp | |
+The app subscribes **once** to `videos where isPublished == true` and to
+`categories orderBy order`. Live now, featured, category rows and search are all
+computed on the phone. With one publisher the catalog stays small, so this
+costs one listener per user and needs **no composite indexes**.
 
-Home listens to this single doc for the **LIVE NOW** banner (cheaper than a
-query). The admin's "Go live / End live" button updates both this doc and the
-video's `status` in one batch.
+## `videos/{id}/viewers/{uid}`: live viewer count
+
+While watching a live video, the app writes `{lastSeen: serverTime}` every
+30 s and deletes it on exit. The count is an aggregate `count()` of docs with
+`lastSeen` in the last 75 s, refreshed every 20 s (one cheap aggregation read).
+Rules allow a user to write only their own doc, only that field, and only the
+server time.
 
 ## `notifications/{id}` — phase 5
 

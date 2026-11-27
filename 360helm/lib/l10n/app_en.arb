@@ -2,7 +2,6 @@
   "@@locale": "en",
   "appName": "360HELM",
   "tagline": "Experience beyond the frame",
-
   "onboarding1Title": "Look all around",
   "onboarding1Body": "Immersive 360° videos. Move your phone or drag to explore every direction.",
   "onboarding2Title": "Live, as it happens",
@@ -12,7 +11,6 @@
   "skip": "Skip",
   "next": "Next",
   "getStarted": "Get started",
-
   "signIn": "Sign in",
   "signUp": "Create account",
   "welcomeBack": "Welcome back",
@@ -32,7 +30,6 @@
   "or": "or",
   "noAccount": "Don't have an account?",
   "haveAccount": "Already have an account?",
-
   "phoneSignIn": "Phone sign in",
   "phoneNumber": "Phone number",
   "phoneHint": "Include your country code, e.g. +971 50 123 4567",
@@ -40,12 +37,23 @@
   "verify": "Verify",
   "enterCode": "Enter the 6-digit code",
   "codeSentTo": "We sent a code to {phone}",
-  "@codeSentTo": { "placeholders": { "phone": { "type": "String" } } },
+  "@codeSentTo": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "changeNumber": "Change number",
   "resendCode": "Resend code",
   "resendIn": "Resend in {seconds}s",
-  "@resendIn": { "placeholders": { "seconds": { "type": "int" } } },
-
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "home": "Home",
   "search": "Search",
   "profile": "Profile",
@@ -62,13 +70,30 @@
   "adminBadge": "Admin",
   "adminPanel": "Admin panel",
   "version": "Version {version}",
-  "@version": { "placeholders": { "version": { "type": "String" } } },
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "comingInPhase": "Coming in phase {phase}",
-  "@comingInPhase": { "placeholders": { "phase": { "type": "int" } } },
+  "@comingInPhase": {
+    "placeholders": {
+      "phase": {
+        "type": "int"
+      }
+    }
+  },
   "homeWelcome": "Hi {name} 👋",
-  "@homeWelcome": { "placeholders": { "name": { "type": "String" } } },
+  "@homeWelcome": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "viewer": "Viewer",
-
   "errorRequired": "This field is required",
   "errorInvalidEmail": "Enter a valid email address",
   "errorPasswordShort": "Password must be at least 8 characters",
@@ -84,7 +109,138 @@
   "errorAccountExists": "This email is already linked to another sign-in method. Sign in with that method first.",
   "errorCancelled": "Sign in was cancelled",
   "errorGeneric": "Something went wrong. Please try again",
-
   "firebaseNotConfiguredTitle": "Firebase is not configured yet",
-  "firebaseNotConfiguredBody": "Run `flutterfire configure` from the project folder, then restart the app. See docs/SETUP.md, step 2."
+  "firebaseNotConfiguredBody": "Run `flutterfire configure` from the project folder, then restart the app. See docs/SETUP.md, step 2.",
+  "liveNow": "LIVE NOW",
+  "live": "LIVE",
+  "replay": "REPLAY",
+  "upcoming": "SOON",
+  "watchNow": "Watch now",
+  "featured": "Featured",
+  "seeAll": "See all",
+  "viewers": "{count} watching",
+  "@viewers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noContentTitle": "Nothing here yet",
+  "noContentBody": "New 360° videos are on the way.",
+  "noContentAdminBody": "Add categories and videos from the admin panel.",
+  "searchHint": "Search videos, categories…",
+  "searchEmpty": "No results for \"{query}\"",
+  "@searchEmpty": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchPrompt": "Find concerts, cars, travel and more in 360°",
+  "categoryEmpty": "No videos in this category yet.",
+  "retry": "Retry",
+  "loadError": "Couldn't load content. Check your connection.",
+  "gyroOn": "Motion control on",
+  "gyroOff": "Motion control off",
+  "gyroUnavailable": "Motion sensors aren't available here",
+  "vrMode": "VR mode",
+  "vrHint": "Put your phone in a Cardboard headset",
+  "vrUnsupportedYoutube": "VR split-screen isn't available for YouTube streams. Move your phone to look around.",
+  "recenter": "Recenter",
+  "videoUnavailable": "This video is unavailable",
+  "playerError": "Playback failed. Please try again.",
+  "dragToLook": "Drag or move your phone to look around",
+  "playerNotSupportedWeb": "Video playback runs in the iOS and Android apps.",
+  "content": "Content",
+  "categories": "Categories",
+  "liveControl": "Live",
+  "addCategory": "New category",
+  "editCategory": "Edit category",
+  "nameEn": "Name (English)",
+  "nameAr": "Name (Arabic)",
+  "icon": "Icon",
+  "coverImage": "Cover image",
+  "chooseImage": "Choose image",
+  "visibleToViewers": "Visible to viewers",
+  "delete": "Delete",
+  "deleteConfirm": "Delete \"{name}\"? This can't be undone.",
+  "@deleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryHasVideos": "Move or delete its {count} videos first.",
+  "@categoryHasVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reorderHint": "Drag ≡ to reorder",
+  "addVideo": "New video",
+  "editVideo": "Edit video",
+  "fieldTitle": "Title",
+  "fieldTitleAr": "Title in Arabic (optional)",
+  "fieldDescription": "Description",
+  "fieldDescriptionAr": "Description in Arabic (optional)",
+  "fieldCategory": "Category",
+  "fieldType": "Type",
+  "typeLive": "Live",
+  "typeRecorded": "Recorded",
+  "sourceLabel": "Video source",
+  "sourceYoutube": "YouTube",
+  "sourceStream": "Own server",
+  "youtubeField": "YouTube link or video ID",
+  "youtubeInvalid": "Paste a YouTube link or the 11-character video ID",
+  "streamUrl": "Stream URL (.m3u8 or .mp4)",
+  "urlInvalid": "Enter a valid https:// link",
+  "stereoLabel": "360 format",
+  "stereoMono": "Mono",
+  "stereoTopBottom": "3D top/bottom",
+  "stereoLeftRight": "3D side by side",
+  "thumbnail": "Thumbnail",
+  "thumbnailAuto": "If you don't choose one, the YouTube thumbnail is used.",
+  "featuredSwitch": "Featured on Home",
+  "publishedSwitch": "Published",
+  "publishedHint": "Drafts are only visible to you",
+  "draft": "Draft",
+  "saved": "Saved",
+  "deleted": "Deleted",
+  "goLive": "Go live",
+  "endLive": "End live",
+  "goLiveConfirm": "Start \"{title}\" live now?",
+  "@goLiveConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "endLiveConfirm": "End \"{title}\"? It stays available as a replay.",
+  "@endLiveConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "youAreLive": "You're live",
+  "notLive": "You're not live",
+  "sendNotification": "Send notification",
+  "notifTitle": "Title",
+  "notifBody": "Message",
+  "notifDefaultTitle": "360HELM is live now 🔴",
+  "notificationQueued": "Notification sent to all users",
+  "send": "Send",
+  "noCategoriesYet": "Create a category first.",
+  "liveHowTo": "1. Stream from your Insta360 to YouTube Live (360°).\n2. Create a Live video here with the YouTube link.\n3. Tap Go live, then send the notification.\n4. When you finish, tap End live — it becomes a replay.",
+  "uploadFailed": "Image upload failed",
+  "liveVideos": "Live videos",
+  "noLiveVideos": "No live videos yet. Create one in Content with type Live.",
+  "notificationsTitle": "Live notifications"
 }

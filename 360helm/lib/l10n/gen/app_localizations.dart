@@ -553,6 +553,546 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Run `flutterfire configure` from the project folder, then restart the app. See docs/SETUP.md, step 2.'**
   String get firebaseNotConfiguredBody;
+
+  /// No description provided for @liveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE NOW'**
+  String get liveNow;
+
+  /// No description provided for @live.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get live;
+
+  /// No description provided for @replay.
+  ///
+  /// In en, this message translates to:
+  /// **'REPLAY'**
+  String get replay;
+
+  /// No description provided for @upcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'SOON'**
+  String get upcoming;
+
+  /// No description provided for @watchNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch now'**
+  String get watchNow;
+
+  /// No description provided for @featured.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured'**
+  String get featured;
+
+  /// No description provided for @seeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeAll;
+
+  /// No description provided for @viewers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} watching'**
+  String viewers(int count);
+
+  /// No description provided for @noContentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get noContentTitle;
+
+  /// No description provided for @noContentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'New 360° videos are on the way.'**
+  String get noContentBody;
+
+  /// No description provided for @noContentAdminBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add categories and videos from the admin panel.'**
+  String get noContentAdminBody;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search videos, categories…'**
+  String get searchHint;
+
+  /// No description provided for @searchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for \"{query}\"'**
+  String searchEmpty(String query);
+
+  /// No description provided for @searchPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Find concerts, cars, travel and more in 360°'**
+  String get searchPrompt;
+
+  /// No description provided for @categoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos in this category yet.'**
+  String get categoryEmpty;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @loadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load content. Check your connection.'**
+  String get loadError;
+
+  /// No description provided for @gyroOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion control on'**
+  String get gyroOn;
+
+  /// No description provided for @gyroOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion control off'**
+  String get gyroOff;
+
+  /// No description provided for @gyroUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion sensors aren\'t available here'**
+  String get gyroUnavailable;
+
+  /// No description provided for @vrMode.
+  ///
+  /// In en, this message translates to:
+  /// **'VR mode'**
+  String get vrMode;
+
+  /// No description provided for @vrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Put your phone in a Cardboard headset'**
+  String get vrHint;
+
+  /// No description provided for @vrUnsupportedYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'VR split-screen isn\'t available for YouTube streams. Move your phone to look around.'**
+  String get vrUnsupportedYoutube;
+
+  /// No description provided for @recenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Recenter'**
+  String get recenter;
+
+  /// No description provided for @videoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is unavailable'**
+  String get videoUnavailable;
+
+  /// No description provided for @playerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback failed. Please try again.'**
+  String get playerError;
+
+  /// No description provided for @dragToLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag or move your phone to look around'**
+  String get dragToLook;
+
+  /// No description provided for @playerNotSupportedWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Video playback runs in the iOS and Android apps.'**
+  String get playerNotSupportedWeb;
+
+  /// No description provided for @content.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get content;
+
+  /// No description provided for @categories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get categories;
+
+  /// No description provided for @liveControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveControl;
+
+  /// No description provided for @addCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'New category'**
+  String get addCategory;
+
+  /// No description provided for @editCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit category'**
+  String get editCategory;
+
+  /// No description provided for @nameEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (English)'**
+  String get nameEn;
+
+  /// No description provided for @nameAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (Arabic)'**
+  String get nameAr;
+
+  /// No description provided for @icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get icon;
+
+  /// No description provided for @coverImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover image'**
+  String get coverImage;
+
+  /// No description provided for @chooseImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose image'**
+  String get chooseImage;
+
+  /// No description provided for @visibleToViewers.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible to viewers'**
+  String get visibleToViewers;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @deleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"? This can\'t be undone.'**
+  String deleteConfirm(String name);
+
+  /// No description provided for @categoryHasVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or delete its {count} videos first.'**
+  String categoryHasVideos(int count);
+
+  /// No description provided for @reorderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag ≡ to reorder'**
+  String get reorderHint;
+
+  /// No description provided for @addVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'New video'**
+  String get addVideo;
+
+  /// No description provided for @editVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit video'**
+  String get editVideo;
+
+  /// No description provided for @fieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get fieldTitle;
+
+  /// No description provided for @fieldTitleAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Title in Arabic (optional)'**
+  String get fieldTitleAr;
+
+  /// No description provided for @fieldDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get fieldDescription;
+
+  /// No description provided for @fieldDescriptionAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Description in Arabic (optional)'**
+  String get fieldDescriptionAr;
+
+  /// No description provided for @fieldCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get fieldCategory;
+
+  /// No description provided for @fieldType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get fieldType;
+
+  /// No description provided for @typeLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get typeLive;
+
+  /// No description provided for @typeRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get typeRecorded;
+
+  /// No description provided for @sourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Video source'**
+  String get sourceLabel;
+
+  /// No description provided for @sourceYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube'**
+  String get sourceYoutube;
+
+  /// No description provided for @sourceStream.
+  ///
+  /// In en, this message translates to:
+  /// **'Own server'**
+  String get sourceStream;
+
+  /// No description provided for @youtubeField.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube link or video ID'**
+  String get youtubeField;
+
+  /// No description provided for @youtubeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a YouTube link or the 11-character video ID'**
+  String get youtubeInvalid;
+
+  /// No description provided for @streamUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream URL (.m3u8 or .mp4)'**
+  String get streamUrl;
+
+  /// No description provided for @urlInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid https:// link'**
+  String get urlInvalid;
+
+  /// No description provided for @stereoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'360 format'**
+  String get stereoLabel;
+
+  /// No description provided for @stereoMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Mono'**
+  String get stereoMono;
+
+  /// No description provided for @stereoTopBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'3D top/bottom'**
+  String get stereoTopBottom;
+
+  /// No description provided for @stereoLeftRight.
+  ///
+  /// In en, this message translates to:
+  /// **'3D side by side'**
+  String get stereoLeftRight;
+
+  /// No description provided for @thumbnail.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnail'**
+  String get thumbnail;
+
+  /// No description provided for @thumbnailAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'If you don\'t choose one, the YouTube thumbnail is used.'**
+  String get thumbnailAuto;
+
+  /// No description provided for @featuredSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured on Home'**
+  String get featuredSwitch;
+
+  /// No description provided for @publishedSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Published'**
+  String get publishedSwitch;
+
+  /// No description provided for @publishedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts are only visible to you'**
+  String get publishedHint;
+
+  /// No description provided for @draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get draft;
+
+  /// No description provided for @saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get saved;
+
+  /// No description provided for @deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get deleted;
+
+  /// No description provided for @goLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Go live'**
+  String get goLive;
+
+  /// No description provided for @endLive.
+  ///
+  /// In en, this message translates to:
+  /// **'End live'**
+  String get endLive;
+
+  /// No description provided for @goLiveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Start \"{title}\" live now?'**
+  String goLiveConfirm(String title);
+
+  /// No description provided for @endLiveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'End \"{title}\"? It stays available as a replay.'**
+  String endLiveConfirm(String title);
+
+  /// No description provided for @youAreLive.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re live'**
+  String get youAreLive;
+
+  /// No description provided for @notLive.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not live'**
+  String get notLive;
+
+  /// No description provided for @sendNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Send notification'**
+  String get sendNotification;
+
+  /// No description provided for @notifTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get notifTitle;
+
+  /// No description provided for @notifBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get notifBody;
+
+  /// No description provided for @notifDefaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'360HELM is live now 🔴'**
+  String get notifDefaultTitle;
+
+  /// No description provided for @notificationQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification sent to all users'**
+  String get notificationQueued;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @noCategoriesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a category first.'**
+  String get noCategoriesYet;
+
+  /// No description provided for @liveHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Stream from your Insta360 to YouTube Live (360°).\n2. Create a Live video here with the YouTube link.\n3. Tap Go live, then send the notification.\n4. When you finish, tap End live — it becomes a replay.'**
+  String get liveHowTo;
+
+  /// No description provided for @uploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Image upload failed'**
+  String get uploadFailed;
+
+  /// No description provided for @liveVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Live videos'**
+  String get liveVideos;
+
+  /// No description provided for @noLiveVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'No live videos yet. Create one in Content with type Live.'**
+  String get noLiveVideos;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live notifications'**
+  String get notificationsTitle;
 }
 
 class _AppLocalizationsDelegate

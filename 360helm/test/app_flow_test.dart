@@ -45,8 +45,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('login_password')), FakeAuthRepository.validPassword);
     await tester.tap(find.text('Sign in').first);
     await tester.pumpFor(const Duration(seconds: 1));
-    expect(find.text('Hi Tester 👋'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('LIVE NOW'), findsOneWidget);
   });
 
   testWidgets('returning admin: profile shows admin badge, Arabic switches to RTL, logout', (tester) async {
@@ -56,7 +56,7 @@ void main() {
     );
     await pumpHelmApp(tester, auth: auth, prefs: {'onboarding_seen_v1': true});
     await tester.pumpFor(const Duration(seconds: 2));
-    expect(find.text('Hi Captain 👋'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpFor(const Duration(milliseconds: 500));
