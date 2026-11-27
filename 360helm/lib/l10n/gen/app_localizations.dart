@@ -1297,6 +1297,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reconnecting…'**
   String get reconnecting;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes:'**
+  String get deleteAccountIntro;
+
+  /// No description provided for @deleteItemProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile: name, email and phone number'**
+  String get deleteItemProfile;
+
+  /// No description provided for @deleteItemPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile photo'**
+  String get deleteItemPhoto;
+
+  /// No description provided for @deleteItemLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in account. You won\'t be able to sign in with it again'**
+  String get deleteItemLogin;
+
+  /// No description provided for @deleteIrreversible.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone. You can create a new account later, but this data won\'t come back.'**
+  String get deleteIrreversible;
+
+  /// No description provided for @deleteReauthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For your security, you\'ll confirm your sign-in once more before the account is deleted.'**
+  String get deleteReauthNote;
+
+  /// No description provided for @deleteConfirmCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand that this is permanent'**
+  String get deleteConfirmCheck;
+
+  /// No description provided for @deleteAccountButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get deleteAccountButton;
+
+  /// No description provided for @accountDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was deleted'**
+  String get accountDeleted;
+
+  /// No description provided for @ownerCantDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the owner account, so it can\'t be deleted from the app. To close it, first make another account the owner in the Firebase console.'**
+  String get ownerCantDelete;
+
+  /// No description provided for @confirmPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your password'**
+  String get confirmPasswordTitle;
+
+  /// No description provided for @confirmSmsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code we sent to {phone}'**
+  String confirmSmsTitle(String phone);
+
+  /// No description provided for @confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
 }
 
 class _AppLocalizationsDelegate

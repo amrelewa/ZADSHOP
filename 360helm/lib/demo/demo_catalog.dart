@@ -207,6 +207,15 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
     return _watch(p, _users$.stream.map((_) => p()));
   }
 
+  Stream<bool> watchIsOwner(String uid) =>
+      _watch(() => _users[uid]?.isOwner ?? false, _users$.stream.map((_) => _users[uid]?.isOwner ?? false)).distinct();
+
+  /// Account deletion (demo): the user disappears from Admin → Users.
+  void removeUser(String uid) {
+    _users.remove(uid);
+    _emitUsers();
+  }
+
   @override
   Future<void> setAdmin(String uid, {required bool admin}) async {
     final u = _users[uid];

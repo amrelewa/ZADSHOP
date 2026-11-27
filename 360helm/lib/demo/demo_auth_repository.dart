@@ -106,5 +106,27 @@ class DemoAuthRepository implements AuthRepository {
   }
 
   @override
+  Stream<bool> watchIsOwner() => _user == null ? Stream.value(false) : _directory.watchIsOwner(_user!.uid);
+
+  @override
+  Future<void> deleteAccount(ReauthPrompts prompts) async {
+    final u = _user;
+    if (u == null) return;
+    // Same re-authentication step as the real app.
+    if (u.providerIds.contains('password')) {
+      final pw = await prompts.askPassword();
+      if (pw == null) throw const AppFailure(FailureCode.cancelled);
+      if (pw.length < 6) throw const AppFailure(FailureCode.wrongCredentials);
+    } else if (u.providerIds.contains('phone')) {
+      final code = await prompts.askSmsCode(u.phoneNumber ?? '');
+      if (code == null) throw const AppFailure(FailureCode.cancelled);
+      if (code != demoCode) throw const AppFailure(FailureCode.invalidCode);
+    }
+    _directory.removeUser(u.uid);
+    _user = null;
+    _changes.add(null);
+  }
+
+  @override
   Future<void> signOut() => _set(null);
 }

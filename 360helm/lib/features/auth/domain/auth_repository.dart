@@ -17,6 +17,13 @@ class PhoneAutoVerified extends PhoneVerificationResult {
   const PhoneAutoVerified();
 }
 
+/// Questions the UI asks when Firebase needs a fresh sign-in before a
+/// sensitive action (account deletion). Return null when the user cancels.
+abstract interface class ReauthPrompts {
+  Future<String?> askPassword();
+  Future<String?> askSmsCode(String phoneNumber);
+}
+
 /// Contract for authentication. The presentation layer only knows this
 /// interface, so the backend (Firebase today) can be swapped or mocked.
 abstract interface class AuthRepository {
@@ -39,6 +46,14 @@ abstract interface class AuthRepository {
   /// Live version of [isAdmin]: updates when the owner grants/revokes the role.
   Stream<bool> watchIsAdmin();
 
+  /// True for the app owner (admins/{uid}.owner == true).
+  Stream<bool> watchIsOwner();
+
   Future<void> updateProfile({String? displayName, String? photoUrl});
+
+  /// Permanently deletes the signed-in account: re-authenticates (Firebase
+  /// requires a recent sign-in), deletes the profile + photo, revokes Sign in
+  /// with Apple (App Store rule), then deletes the sign-in account.
+  Future<void> deleteAccount(ReauthPrompts prompts);
   Future<void> signOut();
 }

@@ -41,4 +41,6 @@ class AuthController extends AsyncNotifier<void> {
   Future<bool> signInWithApple() => _run(_repo.signInWithApple);
 
   Future<bool> signOut() => _run(_repo.signOut);
+
+  Future<bool> deleteAccount(ReauthPrompts prompts) => _run(() => _repo.deleteAccount(prompts));
 }

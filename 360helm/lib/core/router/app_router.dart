@@ -17,6 +17,7 @@ import '../../features/onboarding/data/onboarding_repository.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/player/presentation/player_screen.dart';
+import '../../features/profile/presentation/delete_account_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import 'routes.dart';
@@ -39,7 +40,7 @@ String? resolveRedirect({
   }
 
   // Blocked by an admin: only the "suspended" screen.
-  if (blocked) return location == Routes.blocked ? null : Routes.blocked;
+  if (blocked) return location == Routes.blocked || location == Routes.deleteAccount ? null : Routes.blocked;
   if (location == Routes.blocked) return Routes.home;
 
   // Signed in: leave the entry flow.
@@ -96,6 +97,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.admin, builder: (_, _) => const AdminHomeScreen()),
       GoRoute(path: Routes.blocked, builder: (_, _) => const BlockedScreen()),
+      GoRoute(path: Routes.deleteAccount, builder: (_, _) => const DeleteAccountScreen()),
       StatefulShellRoute.indexedStack(
         pageBuilder: (_, s, shell) => _fade(s, HomeShell(shell: shell)),
         branches: [

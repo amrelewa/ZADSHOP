@@ -14,6 +14,7 @@ abstract final class Routes {
 
   static const admin = '/admin';
   static const blocked = '/blocked';
+  static const deleteAccount = '/delete-account';
 
   static String category(String id) => '/category/$id';
   static String watch(String id) => '/watch/$id';

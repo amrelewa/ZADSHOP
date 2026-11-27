@@ -30,6 +30,13 @@ final isAdminProvider = StreamProvider<bool>((ref) {
   return ref.watch(authRepositoryProvider).watchIsAdmin();
 });
 
+/// True for the app owner (can't be deleted from inside the app).
+final isOwnerProvider = StreamProvider<bool>((ref) {
+  final uid = ref.watch(currentUidProvider);
+  if (uid == null) return Stream.value(false);
+  return ref.watch(authRepositoryProvider).watchIsOwner();
+});
+
 /// True when an admin has blocked this account.
 final isBlockedProvider = Provider<bool>((ref) => ref.watch(userProfileProvider).value?.blocked ?? false);
 

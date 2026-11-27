@@ -7,7 +7,7 @@ import {
 import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp,
 } from 'firebase/firestore';
-import { ref, uploadBytes, getBytes } from 'firebase/storage';
+import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
 let env;
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -56,6 +56,10 @@ describe('users', () => {
     await assertSucceeds(updateDoc(doc(viewer(), 'users/alice'), { displayName: 'Al', lastLoginAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(viewer(), 'users/alice'), { isPremium: true }));
     await assertFails(updateDoc(doc(viewer(), 'users/alice'), { createdAt: 2 }));
+  });
+  it('user can delete their own profile (account deletion), not someone else\'s', async () => {
+    await assertFails(deleteDoc(doc(bob(), 'users/alice')));
+    await assertSucceeds(deleteDoc(doc(viewer(), 'users/alice')));
   });
   it('cannot write someone else\'s profile', async () => {
     await assertFails(updateDoc(doc(bob(), 'users/alice'), { displayName: 'hacked' }));
@@ -172,6 +176,11 @@ describe('live presence', () => {
 describe('storage', () => {
   const st = (uid, claims) => (uid ? env.authenticatedContext(uid, claims) : env.unauthenticatedContext()).storage();
   const img = { contentType: 'image/png' };
+  it('user deletes own avatar only', async () => {
+    await assertSucceeds(uploadBytes(ref(st('alice'), 'users/alice/avatar.jpg'), png, img));
+    await assertFails(deleteObject(ref(st('bob'), 'users/alice/avatar.jpg')));
+    await assertSucceeds(deleteObject(ref(st('alice'), 'users/alice/avatar.jpg')));
+  });
   it('user uploads own avatar only, images only', async () => {
     await assertSucceeds(uploadBytes(ref(st('alice'), 'users/alice/avatar.jpg'), png, img));
     await assertFails(uploadBytes(ref(st('bob'), 'users/alice/avatar.jpg'), png, img));

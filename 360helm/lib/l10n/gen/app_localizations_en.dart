@@ -663,4 +663,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reconnecting => 'Reconnecting…';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountTitle => 'Delete your account';
+
+  @override
+  String get deleteAccountIntro => 'This permanently deletes:';
+
+  @override
+  String get deleteItemProfile => 'Your profile: name, email and phone number';
+
+  @override
+  String get deleteItemPhoto => 'Your profile photo';
+
+  @override
+  String get deleteItemLogin =>
+      'Your sign-in account. You won\'t be able to sign in with it again';
+
+  @override
+  String get deleteIrreversible =>
+      'This can\'t be undone. You can create a new account later, but this data won\'t come back.';
+
+  @override
+  String get deleteReauthNote =>
+      'For your security, you\'ll confirm your sign-in once more before the account is deleted.';
+
+  @override
+  String get deleteConfirmCheck => 'I understand that this is permanent';
+
+  @override
+  String get deleteAccountButton => 'Delete my account';
+
+  @override
+  String get accountDeleted => 'Your account was deleted';
+
+  @override
+  String get ownerCantDelete =>
+      'This is the owner account, so it can\'t be deleted from the app. To close it, first make another account the owner in the Firebase console.';
+
+  @override
+  String get confirmPasswordTitle => 'Confirm your password';
+
+  @override
+  String confirmSmsTitle(String phone) {
+    return 'Enter the code we sent to $phone';
+  }
+
+  @override
+  String get confirm => 'Confirm';
 }

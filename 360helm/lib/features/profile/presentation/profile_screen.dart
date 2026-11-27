@@ -96,6 +96,13 @@ class ProfileScreen extends ConsumerWidget {
               title: Text(l.logout, style: const TextStyle(color: AppColors.live)),
               onTap: () => _confirmLogout(context, ref),
             ),
+            ListTile(
+              key: const Key('open_delete_account'),
+              leading: const Icon(Icons.person_remove_outlined, color: AppColors.textSecondary),
+              title: Text(l.deleteAccount, style: const TextStyle(color: AppColors.textSecondary)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(Routes.deleteAccount),
+            ),
           ]),
           const SizedBox(height: 24),
           if (version != null)

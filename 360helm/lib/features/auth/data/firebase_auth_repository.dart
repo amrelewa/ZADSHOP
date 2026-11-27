@@ -189,6 +189,98 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  @override
+  Stream<bool> watchIsOwner() {
+    final user = _auth.currentUser;
+    if (user == null) return Stream.value(false);
+    return _db
+        .collection('admins')
+        .doc(user.uid)
+        .snapshots()
+        .map((d) => d.data()?['owner'] == true)
+        .handleError((Object _) => false);
+  }
+
+  // ---------------------------------------------------------------- delete
+
+  @override
+  Future<void> deleteAccount(ReauthPrompts prompts) => _guard(() async {
+        final user = _auth.currentUser;
+        if (user == null) return;
+        final appleCode = await _reauthenticate(user, prompts);
+        await _profiles.deleteAllData(user.uid);
+        if (appleCode != null) {
+          try {
+            await _auth.revokeTokenWithAuthorizationCode(appleCode);
+          } catch (e) {
+            debugPrint('apple revoke failed: $e');
+          }
+        }
+        await user.delete();
+        if (_googleInitialized) {
+          try {
+            await GoogleSignIn.instance.disconnect();
+          } catch (_) {}
+        }
+      });
+
+  /// Fresh sign-in with the account's own method. Returns Apple's
+  /// authorization code (needed to revoke Sign in with Apple), if any.
+  Future<String?> _reauthenticate(User user, ReauthPrompts prompts) async {
+    final providers = user.providerData.map((p) => p.providerId).toSet();
+    if (providers.contains('password') && user.email != null) {
+      final password = await prompts.askPassword();
+      if (password == null) throw const AppFailure(FailureCode.cancelled);
+      await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: password));
+      return null;
+    }
+    if (providers.contains('google.com')) {
+      final google = GoogleSignIn.instance;
+      if (!_googleInitialized) {
+        final iosClientId = defaultTargetPlatform == TargetPlatform.iOS ? Firebase.app().options.iosClientId : null;
+        await google.initialize(clientId: iosClientId);
+        _googleInitialized = true;
+      }
+      final account = await google.authenticate();
+      await user.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: account.authentication.idToken));
+      return null;
+    }
+    if (providers.contains('apple.com')) {
+      final cred = await user.reauthenticateWithProvider(AppleAuthProvider());
+      return cred.additionalUserInfo?.authorizationCode;
+    }
+    if (providers.contains('phone') && user.phoneNumber != null) {
+      final credential = await _phoneCredential(user.phoneNumber!, prompts);
+      await user.reauthenticateWithCredential(credential);
+      return null;
+    }
+    throw const AppFailure(FailureCode.unknown, 'no supported provider to re-authenticate');
+  }
+
+  Future<PhoneAuthCredential> _phoneCredential(String phone, ReauthPrompts prompts) {
+    final completer = Completer<PhoneAuthCredential>();
+    _auth.verifyPhoneNumber(
+      phoneNumber: phone,
+      verificationCompleted: (c) {
+        if (!completer.isCompleted) completer.complete(c); // Android auto-retrieval
+      },
+      verificationFailed: (e) {
+        if (!completer.isCompleted) completer.completeError(_mapError(e));
+      },
+      codeSent: (verificationId, _) async {
+        final code = await prompts.askSmsCode(phone);
+        if (completer.isCompleted) return;
+        if (code == null) {
+          completer.completeError(const AppFailure(FailureCode.cancelled));
+        } else {
+          completer.complete(PhoneAuthProvider.credential(verificationId: verificationId, smsCode: code));
+        }
+      },
+      codeAutoRetrievalTimeout: (_) {},
+    );
+    return completer.future;
+  }
+
   // ---------------------------------------------------------------- profile
 
   @override

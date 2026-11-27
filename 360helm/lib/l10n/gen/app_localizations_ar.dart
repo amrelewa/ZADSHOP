@@ -660,4 +660,54 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reconnecting => 'جاري إعادة الاتصال…';
+
+  @override
+  String get deleteAccount => 'حذف الحساب';
+
+  @override
+  String get deleteAccountTitle => 'حذف حسابك';
+
+  @override
+  String get deleteAccountIntro => 'سيتم حذف ما يلي نهائياً:';
+
+  @override
+  String get deleteItemProfile => 'ملفك الشخصي: الاسم والإيميل ورقم الموبايل';
+
+  @override
+  String get deleteItemPhoto => 'صورتك الشخصية';
+
+  @override
+  String get deleteItemLogin => 'حساب الدخول. لن تتمكن من الدخول به مرة أخرى';
+
+  @override
+  String get deleteIrreversible =>
+      'لا يمكن التراجع عن ذلك. يمكنك إنشاء حساب جديد لاحقاً، لكن هذه البيانات لن تعود.';
+
+  @override
+  String get deleteReauthNote =>
+      'للأمان، ستؤكد تسجيل دخولك مرة أخرى قبل حذف الحساب.';
+
+  @override
+  String get deleteConfirmCheck => 'أفهم أن الحذف نهائي';
+
+  @override
+  String get deleteAccountButton => 'احذف حسابي';
+
+  @override
+  String get accountDeleted => 'تم حذف حسابك';
+
+  @override
+  String get ownerCantDelete =>
+      'هذا حساب المالك ولا يمكن حذفه من التطبيق. لإغلاقه، اجعل حساباً آخر هو المالك من Firebase أولاً.';
+
+  @override
+  String get confirmPasswordTitle => 'أكّد كلمة المرور';
+
+  @override
+  String confirmSmsTitle(String phone) {
+    return 'أدخل الرمز المرسل إلى $phone';
+  }
+
+  @override
+  String get confirm => 'تأكيد';
 }

@@ -580,62 +580,62 @@ class _LiveTab extends ConsumerWidget {
     );
   }
 
-  Future<void> _sendNotification(
-    BuildContext context,
-    WidgetRef ref,
-    Video live,
-  ) async {
+  Future<void> _sendNotification(BuildContext context, WidgetRef ref, Video live) async {
     final l = context.l10n;
     final lang = Localizations.localeOf(context).languageCode;
-    final title = TextEditingController(text: l.notifDefaultTitle);
-    final body = TextEditingController(text: live.localizedTitle(lang));
-    final ok = await showDialog<bool>(
+    final result = await showDialog<(String, String)>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l.sendNotification),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              decoration: InputDecoration(labelText: l.notifTitle),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: body,
-              maxLines: 3,
-              decoration: InputDecoration(labelText: l.notifBody),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            key: const Key('confirm_send'),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(l.send),
-          ),
-        ],
-      ),
+      builder: (_) => _NotifyDialog(title: l.notifDefaultTitle, body: live.localizedTitle(lang)),
     );
-    if (ok == true) {
-      try {
-        await ref
-            .read(adminRepositoryProvider)
-            .sendNotification(
-              title: title.text,
-              body: body.text,
-              videoId: live.id,
-            );
-        if (context.mounted) context.showSnack(l.notificationQueued);
-      } catch (_) {
-        if (context.mounted) context.showSnack(l.errorGeneric, error: true);
-      }
+    if (result == null) return;
+    try {
+      await ref.read(adminRepositoryProvider).sendNotification(title: result.$1, body: result.$2, videoId: live.id);
+      if (context.mounted) context.showSnack(l.notificationQueued);
+    } catch (_) {
+      if (context.mounted) context.showSnack(l.errorGeneric, error: true);
     }
-    title.dispose();
-    body.dispose();
+  }
+}
+
+/// Owns its controllers (disposed after the closing animation).
+class _NotifyDialog extends StatefulWidget {
+  const _NotifyDialog({required this.title, required this.body});
+  final String title;
+  final String body;
+
+  @override
+  State<_NotifyDialog> createState() => _NotifyDialogState();
+}
+
+class _NotifyDialogState extends State<_NotifyDialog> {
+  late final _title = TextEditingController(text: widget.title);
+  late final _body = TextEditingController(text: widget.body);
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(l.sendNotification),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: _title, decoration: InputDecoration(labelText: l.notifTitle)),
+        const SizedBox(height: 12),
+        TextField(controller: _body, maxLines: 3, decoration: InputDecoration(labelText: l.notifBody)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        FilledButton(
+          key: const Key('confirm_send'),
+          onPressed: () => Navigator.pop(context, (_title.text, _body.text)),
+          child: Text(l.send),
+        ),
+      ],
+    );
   }
 }

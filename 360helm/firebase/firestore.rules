@@ -57,7 +57,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'blockedAt'])
         && !exists(/databases/$(database)/documents/admins/$(uid));
 
-      allow delete: if isAdmin();
+      // A user deletes their own data (Profile → Delete account); admins may too.
+      allow delete: if isOwner(uid) || isAdmin();
     }
 
     // Admin roles (Admin → Users). The owner's doc has `owner: true` and is

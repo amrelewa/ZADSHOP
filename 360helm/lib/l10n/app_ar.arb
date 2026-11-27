@@ -199,5 +199,20 @@
   "qualityAutoHint": "أفضل جودة حسب سرعة الإنترنت، وتتغير تلقائياً لتجنب التقطيع",
   "qualityYoutube": "يختار YouTube أفضل جودة حسب سرعة الإنترنت تلقائياً.",
   "qualityTooHigh": "غير مدعومة على هذا الهاتف",
-  "reconnecting": "جاري إعادة الاتصال…"
+  "reconnecting": "جاري إعادة الاتصال…",
+  "deleteAccount": "حذف الحساب",
+  "deleteAccountTitle": "حذف حسابك",
+  "deleteAccountIntro": "سيتم حذف ما يلي نهائياً:",
+  "deleteItemProfile": "ملفك الشخصي: الاسم والإيميل ورقم الموبايل",
+  "deleteItemPhoto": "صورتك الشخصية",
+  "deleteItemLogin": "حساب الدخول. لن تتمكن من الدخول به مرة أخرى",
+  "deleteIrreversible": "لا يمكن التراجع عن ذلك. يمكنك إنشاء حساب جديد لاحقاً، لكن هذه البيانات لن تعود.",
+  "deleteReauthNote": "للأمان، ستؤكد تسجيل دخولك مرة أخرى قبل حذف الحساب.",
+  "deleteConfirmCheck": "أفهم أن الحذف نهائي",
+  "deleteAccountButton": "احذف حسابي",
+  "accountDeleted": "تم حذف حسابك",
+  "ownerCantDelete": "هذا حساب المالك ولا يمكن حذفه من التطبيق. لإغلاقه، اجعل حساباً آخر هو المالك من Firebase أولاً.",
+  "confirmPasswordTitle": "أكّد كلمة المرور",
+  "confirmSmsTitle": "أدخل الرمز المرسل إلى {phone}",
+  "confirm": "تأكيد"
 }

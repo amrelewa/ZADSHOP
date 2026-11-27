@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/l10n_ext.dart';
 import '../../../../core/widgets/helm_logo.dart';
@@ -33,6 +35,10 @@ class BlockedScreen extends ConsumerWidget {
                 key: const Key('blocked_logout'),
                 onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
                 child: Text(l.logout),
+              ),
+              TextButton(
+                onPressed: () => context.push(Routes.deleteAccount),
+                child: Text(l.deleteAccount, style: const TextStyle(color: AppColors.textSecondary)),
               ),
             ],
           ),

@@ -6,7 +6,10 @@ import 'package:helm360/features/auth/domain/auth_repository.dart';
 
 /// In-memory AuthRepository so UI flows can be tested without Firebase.
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({AppUser? initialUser, this.admin = false}) : _user = initialUser;
+  FakeAuthRepository({AppUser? initialUser, this.admin = false, this.owner = false}) : _user = initialUser;
+
+  final bool owner;
+  bool deleted = false;
 
   AppUser? _user;
   final bool admin;
@@ -64,6 +67,18 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Stream<bool> watchIsAdmin() => Stream.value(admin);
+
+  @override
+  Stream<bool> watchIsOwner() => Stream.value(owner);
+
+  @override
+  Future<void> deleteAccount(ReauthPrompts prompts) async {
+    final pw = await prompts.askPassword();
+    if (pw == null) throw const AppFailure(FailureCode.cancelled);
+    if (pw != validPassword) throw const AppFailure(FailureCode.wrongCredentials);
+    deleted = true;
+    _set(null);
+  }
 
   @override
   Future<void> updateProfile({String? displayName, String? photoUrl}) async {}

@@ -6,7 +6,9 @@
 //
 // Deploy:  cd functions && npm install && firebase deploy --only functions
 import { initializeApp } from 'firebase-admin/app';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import * as functionsV1 from 'firebase-functions/v1';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
@@ -32,3 +34,22 @@ export const sendLiveNotification = onDocumentCreated(
     }
   },
 );
+
+// cleanupDeletedUser: safety net for account deletion. The app deletes the
+// profile and photo itself; if that was interrupted (offline, app killed),
+// this removes what's left once the sign-in account is gone. The owner's role
+// document is never touched.
+export const cleanupDeletedUser = functionsV1
+  .region('europe-west1')
+  .auth.user()
+  .onDelete(async (user) => {
+    const db = getFirestore();
+    const results = await Promise.allSettled([
+      db.doc(`users/${user.uid}`).delete(),
+      db.doc(`admins/${user.uid}`).get().then((s) => (s.exists && !s.data().owner ? s.ref.delete() : null)),
+      getStorage().bucket().file(`users/${user.uid}/avatar.jpg`).delete({ ignoreNotFound: true }),
+    ]);
+    const failed = results.filter((r) => r.status === 'rejected');
+    if (failed.length) logger.error('cleanup partially failed', { uid: user.uid, failed: failed.map((f) => String(f.reason)) });
+    else logger.info('deleted user data cleaned up', { uid: user.uid });
+  });

@@ -325,5 +325,27 @@
   "qualityAutoHint": "Best quality for your connection; changes automatically to avoid stalls",
   "qualityYoutube": "YouTube picks the best quality for your connection automatically.",
   "qualityTooHigh": "Not supported on this phone",
-  "reconnecting": "Reconnecting…"
+  "reconnecting": "Reconnecting…",
+  "deleteAccount": "Delete account",
+  "deleteAccountTitle": "Delete your account",
+  "deleteAccountIntro": "This permanently deletes:",
+  "deleteItemProfile": "Your profile: name, email and phone number",
+  "deleteItemPhoto": "Your profile photo",
+  "deleteItemLogin": "Your sign-in account. You won't be able to sign in with it again",
+  "deleteIrreversible": "This can't be undone. You can create a new account later, but this data won't come back.",
+  "deleteReauthNote": "For your security, you'll confirm your sign-in once more before the account is deleted.",
+  "deleteConfirmCheck": "I understand that this is permanent",
+  "deleteAccountButton": "Delete my account",
+  "accountDeleted": "Your account was deleted",
+  "ownerCantDelete": "This is the owner account, so it can't be deleted from the app. To close it, first make another account the owner in the Firebase console.",
+  "confirmPasswordTitle": "Confirm your password",
+  "confirmSmsTitle": "Enter the code we sent to {phone}",
+  "@confirmSmsTitle": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "confirm": "Confirm"
 }

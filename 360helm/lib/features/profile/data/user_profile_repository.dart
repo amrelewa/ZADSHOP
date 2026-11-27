@@ -62,6 +62,16 @@ class UserProfileRepository {
     }, SetOptions(merge: true));
   }
 
+  /// Removes everything this app stores about the user (profile + photo).
+  Future<void> deleteAllData(String uid) async {
+    try {
+      await _storage.ref('users/$uid/avatar.jpg').delete();
+    } on FirebaseException catch (e) {
+      if (e.code != 'object-not-found') rethrow;
+    }
+    await _doc(uid).delete();
+  }
+
   /// Uploads to `users/{uid}/avatar.jpg` and returns the download URL.
   Future<String> uploadAvatar(String uid, File file) async {
     final ref = _storage.ref('users/$uid/avatar.jpg');
