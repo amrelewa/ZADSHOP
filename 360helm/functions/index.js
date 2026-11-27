@@ -12,9 +12,11 @@ import * as functionsV1 from 'firebase-functions/v1';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 
 import { buildLiveMessage, buildReminderMessage, dueForReminder } from './message.js';
+import { isValidId, pickLang, renderWatchPage } from './watch_page.js';
 
 initializeApp();
 
@@ -104,3 +106,22 @@ export const liveHousekeeping = onSchedule(
     }
   },
 );
+
+// watchPage: the share link page https://watch.360helm.com/v/{id}
+// (Firebase Hosting rewrites /v/** here). Only published videos are shown.
+export const watchPage = onRequest({ region: 'europe-west1', cors: false }, async (req, res) => {
+  const id = decodeURIComponent(String(req.path || '').replace(/^\/v\//, '').split('/')[0] || '');
+  const lang = pickLang(req.get('accept-language'));
+  let video = null;
+  if (isValidId(id)) {
+    try {
+      const snap = await getFirestore().doc(`videos/${id}`).get();
+      if (snap.exists && snap.get('isPublished') === true) video = snap.data();
+    } catch (err) {
+      logger.error('watchPage read failed', { id, err: String(err) });
+    }
+  }
+  res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
+  res.set('Vary', 'Accept-Language');
+  res.status(video ? 200 : 404).type('html').send(renderWatchPage({ id: isValidId(id) ? id : '', video, lang }));
+});

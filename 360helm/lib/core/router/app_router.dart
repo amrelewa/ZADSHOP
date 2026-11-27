@@ -65,13 +65,23 @@ final routerProvider = Provider<GoRouter>((ref) {
     ..listen(isBlockedProvider, bump)
     ..onDispose(refresh.dispose);
 
+  // A shared link opened before signing in: remember it, open it after sign-in.
+  String? pendingDeepLink;
+
   final router = GoRouter(
     initialLocation: Routes.splash,
     refreshListenable: refresh,
     debugLogDiagnostics: false,
     redirect: (context, state) {
       final auth = ref.read(authStateProvider);
-      return resolveRedirect(
+      final signedIn = auth.value != null;
+      final loc = state.matchedLocation;
+      if (!signedIn) {
+        // Remember a shared video (either link form) to open after sign-in.
+        final m = RegExp(r'^/(?:v|watch)/([A-Za-z0-9_-]+)$').firstMatch(loc);
+        if (m != null) pendingDeepLink = Routes.watch(m.group(1)!);
+      }
+      final target = resolveRedirect(
         location: state.matchedLocation,
         splashDone: ref.read(splashDoneProvider),
         authLoading: auth.isLoading && !auth.hasValue,
@@ -80,6 +90,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         isAdmin: ref.read(isAdminProvider).value ?? false,
         blocked: ref.read(isBlockedProvider) && !(ref.read(isAdminProvider).value ?? false),
       );
+      // Keep the link until we're actually on it: sign-in fires several
+      // refreshes at once, and an early one may re-evaluate the login page.
+      if (signedIn && pendingDeepLink != null) {
+        if (loc == pendingDeepLink) return null; // arrived (keep it while refreshes settle)
+        if (target == Routes.home) return pendingDeepLink; // leaving login/splash → go to the video
+        pendingDeepLink = null; // the user went somewhere else on purpose
+      }
+      return target;
     },
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
@@ -92,6 +110,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/category/:id',
         builder: (_, s) => CategoryScreen(categoryId: s.pathParameters['id']!),
       ),
+      // Share links: https://watch.360helm.com/v/{id} (App Links / Universal Links).
+      GoRoute(path: '/v/:id', redirect: (_, s) => Routes.watch(s.pathParameters['id']!)),
       GoRoute(
         path: '/person/:id',
         builder: (_, s) => PersonScreen(personId: s.pathParameters['id']!),

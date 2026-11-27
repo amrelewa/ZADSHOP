@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "REPLACE_TEAM_ID.com.helm360.app"
+        ],
+        "components": [
+          {
+            "/": "/v/*",
+            "comment": "Shared 360HELM videos"
+          }
+        ]
+      }
+    ]
+  }
+}

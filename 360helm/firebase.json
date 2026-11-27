@@ -21,6 +21,9 @@
     },
     "functions": {
       "port": 5001
+    },
+    "hosting": {
+      "port": 5002
     }
   },
   "functions": [
@@ -35,5 +38,42 @@
         "firebase-debug.log"
       ]
     }
-  ]
+  ],
+  "hosting": {
+    "public": "hosting/public",
+    "cleanUrls": true,
+    "rewrites": [
+      {
+        "source": "/v/**",
+        "function": {
+          "functionId": "watchPage",
+          "region": "europe-west1"
+        }
+      }
+    ],
+    "headers": [
+      {
+        "source": "/.well-known/apple-app-site-association",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      }
+    ],
+    "ignore": [
+      "firebase.json",
+      "**/node_modules/**"
+    ]
+  }
 }

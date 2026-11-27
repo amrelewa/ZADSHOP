@@ -121,7 +121,7 @@ void main() {
     final before = (await store.watchStats('t1').first).shares;
     await t.tap(find.byKey(const Key('btn_share')));
     await t.pumpFor(const Duration(milliseconds: 600));
-    expect(shared?['text'], contains('https://360helm.com/watch/t1'));
+    expect(shared?['text'], contains('https://watch.360helm.com/v/t1'));
     expect(shared?['text'], contains('Harbor sailing day'));
     expect((await store.watchStats('t1').first).shares, before + 1);
   });
@@ -140,7 +140,7 @@ void main() {
     final before = (await store.watchStats('t1').first).shares;
     await t.tap(find.byKey(const Key('btn_share')));
     await t.pumpFor(const Duration(milliseconds: 600));
-    expect(copied, 'https://360helm.com/watch/t1');
+    expect(copied, 'https://watch.360helm.com/v/t1');
     expect(find.text('Link copied. Paste it anywhere to share'), findsOneWidget);
     expect((await store.watchStats('t1').first).shares, before + 1);
   });
@@ -158,7 +158,7 @@ void main() {
     await t.tap(find.byKey(const Key('btn_share')));
     await t.pumpFor(const Duration(milliseconds: 600));
     expect(find.text('Share this video'), findsOneWidget);
-    expect(find.text('https://360helm.com/watch/t1'), findsOneWidget);
+    expect(find.text('https://watch.360helm.com/v/t1'), findsOneWidget);
   });
 
   testWidgets('sign-in screen shows terms & privacy links', (t) async {

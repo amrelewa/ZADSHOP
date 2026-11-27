@@ -247,7 +247,8 @@ class _PlayerState extends ConsumerState<_Player> {
               onTap: _toggleControls,
               onScaleStart: (_) => _c.pinchStart(),
               onScaleUpdate: (d) {
-                if (d.pointerCount > 1) {
+                // Zoom only on a clear two-finger pinch; anything else turns the view.
+                if (d.pointerCount > 1 && (d.scale - 1).abs() > 0.04) {
                   _c.pinch(d.scale);
                 } else {
                   _c.drag(d.focalPointDelta, box.biggest);
@@ -409,7 +410,21 @@ class _PlayerState extends ConsumerState<_Player> {
                           icon: Icon(_c.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
                         ),
                       ),
-                    // Bottom-end tools.
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Bottom-end tools (quality, recenter, gyro, VR): always visible so VR is
+          // one tap away. In VR mode they follow the tap-to-show controls.
+          IgnorePointer(
+            ignoring: _c.vrEnabled && !_controlsVisible,
+            child: AnimatedOpacity(
+              opacity: !_c.vrEnabled || _controlsVisible ? 1 : 0,
+              duration: const Duration(milliseconds: 250),
+              child: SafeArea(
+                child: Stack(
+                  children: [
                     PositionedDirectional(
                       end: 12,
                       bottom: 12,

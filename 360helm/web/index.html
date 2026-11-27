@@ -28,7 +28,7 @@
     screen, and it is up to the app to keep its own content out of the way,
     which is what `SafeArea` is for.
   -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -107,6 +107,10 @@
     }
   </script>
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+  <style>
+    /* All touches go to the app (360 drag, pinch): no browser zoom, no pull-to-refresh. */
+    html, body, flutter-view { touch-action: none; overscroll-behavior: none; }
+  </style>
 </head>
 <body>
   <picture id="splash">

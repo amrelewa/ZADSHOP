@@ -270,11 +270,45 @@ those streams. The server must send `Access-Control-Allow-Origin: *`.
    (Play requires a web link; a page telling users to use Profile → Delete account
    is enough).
 
-## 14. Share links
+## 14. Share links: `https://watch.360helm.com/v/{id}`
 
-Shared videos use `https://360helm.com/watch/{videoId}`. Make that URL show a
-small page with the 360HELM logo and App Store / Google Play buttons. Later, add
-Android App Links + iOS Universal Links so the link opens the app directly.
+When someone shares a video, the link opens a page with the video's image,
+title and description (that's also the preview WhatsApp, iMessage and X show).
+Its **Watch in the app** button opens the app on that video, or the App Store /
+Google Play if the app isn't installed. Once App Links / Universal Links are
+verified (step 5), the link opens the app directly.
+
+The page is served by the `watchPage` function (`functions/watch_page.js`)
+through **Firebase Hosting** (free). Your main site 360helm.com is not touched;
+everything lives on the subdomain `watch.360helm.com`.
+
+1. Deploy:
+   ```bash
+   firebase deploy --only hosting,functions
+   ```
+   Test it on the default address first: `https://<project-id>.web.app/v/<videoId>`.
+2. 🖐 Firebase → **Hosting** → **Add custom domain** → `watch.360helm.com`.
+   Firebase shows DNS records (an `A`/`TXT` or `CNAME`). Add them where your
+   domain's DNS is managed (your registrar or hosting panel). The SSL
+   certificate is issued automatically, usually within an hour.
+3. After the app is in the stores, put the real store links in
+   `functions/watch_page.js` (`SITE.appStoreUrl`) and
+   `hosting/public/index.html`, then deploy again.
+4. **Android App Links** (open links straight in the app): in
+   `hosting/public/.well-known/assetlinks.json`, replace the placeholders with
+   the SHA-256 fingerprints from *Play Console → Setup → App signing* and your
+   debug key (step 5).
+5. **iOS Universal Links:** in
+   `hosting/public/.well-known/apple-app-site-association`, replace
+   `REPLACE_TEAM_ID` with your Apple Team ID. In Xcode: Runner → Signing &
+   Capabilities → **+ Associated Domains** → `applinks:watch.360helm.com`.
+6. Check it:
+   - Send yourself a link on WhatsApp: the preview shows the image and title.
+   - Tap it on a phone with the app installed: the video opens.
+   - Tap it on a phone without the app: the page shows the store buttons.
+
+If someone isn't signed in yet, the app remembers the video and opens it right
+after sign-in.
 
 ---
 
@@ -302,6 +336,8 @@ Android App Links + iOS Universal Links so the link opens the app directly.
 - [ ] Stats tab shows views / likes / comments / shares and peak viewers after a live
 - [ ] Profile → Delete account (test account) → back to sign-in; its comments disappear
 - [ ] Profile → Privacy policy / Terms open your website
+- [ ] Shared link shows a preview (image + title) in WhatsApp; tapping it opens the video in the app
+- [ ] Player: one-finger drag turns the view (no page zoom); gyro / VR buttons are always visible
 
 ## ✅ Phase 1 acceptance checklist
 
