@@ -1513,6 +1513,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete \"{name}\"? They\'ll be removed from all videos.'**
   String deletePersonConfirm(String name);
+
+  /// No description provided for @like.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get like;
+
+  /// No description provided for @commentsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get commentsLabel;
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @saySomething.
+  ///
+  /// In en, this message translates to:
+  /// **'Say something…'**
+  String get saySomething;
+
+  /// No description provided for @commentsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments are turned off'**
+  String get commentsOff;
+
+  /// No description provided for @noCommentsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet. Be the first!'**
+  String get noCommentsYet;
+
+  /// No description provided for @deleteComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete comment'**
+  String get deleteComment;
+
+  /// No description provided for @commentTooFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow down a little…'**
+  String get commentTooFast;
+
+  /// No description provided for @shareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch \"{title}\" in 360° on 360HELM: {url}'**
+  String shareText(String title, String url);
+
+  /// No description provided for @allowComments.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow comments & live chat'**
+  String get allowComments;
+
+  /// No description provided for @scheduleFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled for'**
+  String get scheduleFor;
+
+  /// No description provided for @pickDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Set date & time (optional)'**
+  String get pickDateTime;
+
+  /// No description provided for @clearSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearSchedule;
+
+  /// No description provided for @startsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts in {time}'**
+  String startsIn(String time);
+
+  /// No description provided for @startingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting soon'**
+  String get startingSoon;
+
+  /// No description provided for @upcomingLive.
+  ///
+  /// In en, this message translates to:
+  /// **'UPCOMING LIVE'**
+  String get upcomingLive;
+
+  /// No description provided for @daysShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}d'**
+  String daysShort(int n);
+
+  /// No description provided for @hoursShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}h'**
+  String hoursShort(int n);
+
+  /// No description provided for @minutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}m'**
+  String minutesShort(int n);
+
+  /// No description provided for @secondsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}s'**
+  String secondsShort(int n);
+
+  /// No description provided for @goLiveNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Go live & notify'**
+  String get goLiveNotify;
+
+  /// No description provided for @goLiveNotifyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Start \"{title}\" now and notify all users?'**
+  String goLiveNotifyConfirm(String title);
+
+  /// No description provided for @liveAndNotified.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re live, and everyone was notified'**
+  String get liveAndNotified;
+
+  /// No description provided for @stats.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get stats;
+
+  /// No description provided for @totalViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Views'**
+  String get totalViews;
+
+  /// No description provided for @totalLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes'**
+  String get totalLikes;
+
+  /// No description provided for @totalShares.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares'**
+  String get totalShares;
+
+  /// No description provided for @peakViewers.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak live viewers'**
+  String get peakViewers;
+
+  /// No description provided for @topVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Top videos'**
+  String get topVideos;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @termsOfUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get termsOfUse;
+
+  /// No description provided for @legalNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'By continuing, you agree to our Terms of use and Privacy policy.'**
+  String get legalNotice;
+
+  /// No description provided for @about.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get about;
 }
 
 class _AppLocalizationsDelegate

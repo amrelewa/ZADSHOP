@@ -63,6 +63,7 @@ Video? videoFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     createdAt: _date(d['createdAt']),
     access: _enum(VideoAccess.values, d['access'], VideoAccess.free),
     peopleIds: (d['peopleIds'] as List?)?.whereType<String>().toList() ?? const [],
+    commentsEnabled: d['commentsEnabled'] as bool? ?? true,
   );
 }
 
@@ -111,6 +112,10 @@ Map<String, dynamic> videoToMap(Video v) => {
       'publishedAt': _ts(v.publishedAt),
       'access': v.access.name,
       'peopleIds': v.peopleIds,
+      'commentsEnabled': v.commentsEnabled,
+      // Re-arm the "starting in 15 minutes" reminder when (re)scheduling ahead.
+      if (v.scheduledAt != null && v.scheduledAt!.isAfter(DateTime.now().add(const Duration(minutes: 16))))
+        'reminderSent': false,
       'searchKeywords': searchKeywords(v),
       'updatedAt': FieldValue.serverTimestamp(),
     };

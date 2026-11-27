@@ -11,6 +11,9 @@ categories/{categoryId}     Concerts, Cars, Work, Travel…        (signed-in r,
 people/{personId}           artists, bands, people, companies    (signed-in r, admin w)
 videos/{videoId}            recorded videos + lives + replays    (signed-in r if published, admin w)
 videos/{id}/viewers/{uid}   live presence heartbeat              (signed-in r, owner w)
+videos/{id}/likes/{uid}     {uid, createdAt} one per user        (viewers r, owner create/delete)
+videos/{id}/comments/{cid}  {uid, authorName, authorPhoto, text≤300, createdAt} (author/admin delete)
+video_stats/{videoId}       {views, shares, peakViewers}         (clients +1 only; peak = server)
 app_config/{docId}          reserved for future settings         (signed-in r, admin w)
 notifications/{id}          push requests → Cloud Function       (admin only)
 ```
@@ -64,6 +67,8 @@ in its category.
 | viewerCount | number | live only; updated by backend (phase 5) |
 | scheduledAt, startedAt, endedAt | timestamp? | lives |
 | publishedAt, createdAt, updatedAt | timestamp | |
+| commentsEnabled | bool | default true; admin can turn comments/live chat off |
+| reminderSent | bool | set by the server after the "starts in 15 min" push |
 | peopleIds | string[] | optional, → `people/{id}` (who's in the video) |
 | searchKeywords | string[] | lowercase words of title/titleAr for simple search |
 | access | string | `free` (default) \| `premium` — **not enforced yet** (RevenueCat later) |

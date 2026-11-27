@@ -13,6 +13,14 @@ abstract final class AppConfig {
   /// Minimum time the splash animation stays on screen.
   static const splashMinDuration = Duration(milliseconds: 1600);
 
+  /// Shared video links: https://360helm.com/watch/{id}. Set up a small page
+  /// there (or App Links / Universal Links) to open the app — docs/SETUP.md §12.
+  static const shareBaseUrl = 'https://360helm.com/watch';
+
+  /// Legal pages (host them on your website — drafts in docs/legal/).
+  static const privacyUrl = 'https://360helm.com/privacy';
+  static const termsUrl = 'https://360helm.com/terms';
+
   /// FCM topic every user subscribes to — used in phase 5 for "We're live" pushes.
   static const liveTopic = 'live';
 }

@@ -11,14 +11,18 @@ import '../features/catalog/domain/category.dart';
 import '../features/catalog/domain/person.dart';
 import '../features/catalog/domain/video.dart';
 import '../features/catalog/domain/video_source.dart';
+import '../features/engagement/domain/engagement.dart';
 import '../features/profile/domain/user_profile.dart';
 
 /// In-memory catalog + admin + presence for the web preview and tests.
 /// Every change is visible immediately to every screen, like Firestore.
-class DemoCatalog implements CatalogRepository, AdminRepository, PresenceRepository, UsersRepository {
-  DemoCatalog({bool seed = true}) {
+class DemoCatalog implements CatalogRepository, AdminRepository, PresenceRepository, UsersRepository, EngagementRepository {
+  /// [liveChat]: fake viewers keep chatting on the live video (web preview).
+  DemoCatalog({bool seed = true, this.liveChat = false}) {
     if (seed) _seed();
   }
+
+  final bool liveChat;
 
   final _categories = <Category>[];
   final _people = <Person>[];
@@ -265,6 +269,118 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
     _emitUsers();
   }
 
+  // ------------------------------------------------------------ engagement
+  final _stats = <String, VideoStats>{};
+  final _likes = <String, Set<String>>{};
+  final _comments = <String, List<Comment>>{};
+  final _engagement$ = StreamController<void>.broadcast();
+
+  VideoStats _statsOf(String id) =>
+      (_stats[id] ?? const VideoStats()).copyWith(likes: _likes[id]?.length ?? 0, comments: _comments[id]?.length ?? 0);
+
+  void _emitEngagement() => _engagement$.add(null);
+
+  @override
+  Stream<VideoStats> watchStats(String videoId) =>
+      _watch(() => _statsOf(videoId), _engagement$.stream.map((_) => _statsOf(videoId)));
+
+  @override
+  Stream<bool> watchLiked({required String videoId, required String uid}) => _watch(
+        () => _likes[videoId]?.contains(uid) ?? false,
+        _engagement$.stream.map((_) => _likes[videoId]?.contains(uid) ?? false),
+      );
+
+  @override
+  Future<void> setLiked({required String videoId, required String uid, required bool liked}) async {
+    final set = _likes.putIfAbsent(videoId, () => {});
+    liked ? set.add(uid) : set.remove(uid);
+    _emitEngagement();
+  }
+
+  @override
+  Stream<List<Comment>> watchComments(String videoId, {int limit = 50}) {
+    List<Comment> now() {
+      final all = _comments[videoId] ?? const <Comment>[];
+      return all.length <= limit ? [...all] : all.sublist(all.length - limit);
+    }
+
+    final base = _watch(now, _engagement$.stream.map((_) => now()));
+    if (!liveChat || !(byId(videoId)?.isLiveNow ?? false)) return base;
+    // Web preview: simulated viewers chatting during the live.
+    final rnd = math.Random(videoId.hashCode);
+    const fans = ['Sara', 'Omar', 'Lina', 'Youssef', 'Mona', 'Karim', 'Hana'];
+    const lines = ['🔥🔥🔥', 'Amazing view!', 'رهيب 😍', 'Greetings from Cairo', 'تحفة', 'Look behind you 👀', 'VR mode is crazy', 'مين من دبي؟'];
+    final ticker = Stream<void>.periodic(const Duration(seconds: 4)).map((_) {
+      final c = Comment(
+        id: _id(),
+        uid: 'fan',
+        authorName: fans[rnd.nextInt(fans.length)],
+        text: lines[rnd.nextInt(lines.length)],
+        createdAt: DateTime.now(),
+      );
+      _comments.putIfAbsent(videoId, () => []).add(c);
+      if (rnd.nextBool()) _likes.putIfAbsent(videoId, () => {}).add('fan_${_ids++}');
+      _emitEngagement();
+    });
+    late StreamController<List<Comment>> out;
+    StreamSubscription<Object?>? a, b;
+    out = StreamController<List<Comment>>(
+      onListen: () {
+        a = base.listen(out.add);
+        b = ticker.listen((_) {});
+      },
+      onCancel: () async {
+        await a?.cancel();
+        await b?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  @override
+  Future<void> addComment({
+    required String videoId,
+    required String uid,
+    required String authorName,
+    String? authorPhoto,
+    required String text,
+  }) async {
+    final v = byId(videoId);
+    if (v != null && !v.commentsEnabled) throw StateError('comments off');
+    _comments.putIfAbsent(videoId, () => []).add(Comment(
+          id: _id(),
+          uid: uid,
+          authorName: authorName,
+          authorPhoto: authorPhoto,
+          text: text.trim(),
+          createdAt: DateTime.now(),
+        ));
+    _emitEngagement();
+  }
+
+  @override
+  Future<void> deleteComment({required String videoId, required String commentId}) async {
+    _comments[videoId]?.removeWhere((c) => c.id == commentId);
+    _emitEngagement();
+  }
+
+  @override
+  Future<void> recordView(String videoId) async {
+    final s = _stats[videoId] ?? const VideoStats();
+    _stats[videoId] = s.copyWith(views: s.views + 1);
+    _emitEngagement();
+  }
+
+  @override
+  Future<void> recordShare(String videoId) async {
+    final s = _stats[videoId] ?? const VideoStats();
+    _stats[videoId] = s.copyWith(shares: s.shares + 1);
+    _emitEngagement();
+  }
+
+  @override
+  Future<Map<String, VideoStats>> statsFor(List<String> videoIds) async => {for (final id in videoIds) id: _statsOf(id)};
+
   // ------------------------------------------------------------ seed data
   void _seed() {
     final now = DateTime.now();
@@ -282,6 +398,27 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
           isOwner: owner,
           blocked: blocked,
         );
+    final seedStats = {
+      'live1': (2140, 6, 31, 1890),
+      'c2': (5320, 1, 64, 0),
+      'c3': (8710, 3, 120, 2350),
+      'car1': (4410, 2, 48, 0),
+      't1': (3030, 0, 22, 0),
+      'w1': (980, 0, 7, 0),
+    };
+    seedStats.forEach((id, s) {
+      _stats[id] = VideoStats(views: s.$1, shares: s.$3, peakViewers: s.$4);
+      _likes[id] = {for (var i = 0; i < s.$1 ~/ 9; i++) 'seed_$i'};
+    });
+    final t0 = DateTime.now();
+    _comments['live1'] = [
+      Comment(id: 'cm1', uid: 'u_sara', authorName: 'Sara M.', text: 'This is incredible in VR 🤯', createdAt: t0.subtract(const Duration(minutes: 3))),
+      Comment(id: 'cm2', uid: 'u_omar', authorName: 'Omar K.', text: 'تحية من القاهرة 👋', createdAt: t0.subtract(const Duration(minutes: 2))),
+      Comment(id: 'cm3', uid: 'u_lina', authorName: 'Lina A.', text: 'Turn around and look at the crowd!', createdAt: t0.subtract(const Duration(minutes: 1))),
+    ];
+    _comments['c3'] = [
+      Comment(id: 'cm4', uid: 'u_youssef', authorName: 'Youssef H.', text: 'Best concert of the year', createdAt: t0.subtract(const Duration(days: 6))),
+    ];
     for (final u in [
       user(ownerUid, 'Owner', 'owner@360helm.com', 60, ['google.com'], admin: true, owner: true),
       user('u_sara', 'Sara M.', 'sara@example.com', 1, ['password']),
@@ -353,6 +490,10 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
           'Look back at the miles you\'ve driven.', 'انظر خلفك للطريق الذي قطعته.', dur: 245, daysAgo: 9),
       v('t1', 'travel', 'harbor', 'harbor_boats', 'Harbor sailing day', 'يوم إبحار في الميناء',
           'Sailboats all around you on a clear day.', 'قوارب شراعية حولك في يوم صافٍ.', featured: true, dur: 680, daysAgo: 3),
+      v('soon1', 'concerts', 'stage', 'stage_lights', 'Nova Band: New Year Live', 'فرقة نوفا: حفلة رأس السنة',
+              'Live in 360° — set a reminder!', 'بث مباشر بتقنية 360° — لا تفوّته!',
+              type: VideoType.live, status: VideoStatus.scheduled, daysAgo: 0, people: ['p_nova'])
+          .copyWith(scheduledAt: now.add(const Duration(hours: 5, minutes: 42))),
       v('t2', 'travel', 'harbor', 'harbor_sky', 'Clouds over the bay', 'غيوم فوق الخليج',
           'Lie back and watch the sky.', 'استرخِ وتأمّل السماء.', dur: 190, daysAgo: 6),
       v('w1', 'work', 'site', 'site_crane', 'On top of the crane', 'فوق الرافعة',

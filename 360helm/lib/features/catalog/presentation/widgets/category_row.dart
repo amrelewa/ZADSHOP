@@ -33,6 +33,7 @@ class CategoryRow extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               ),
               TextButton(
+                key: Key('see_all_${category.id}'),
                 onPressed: () => context.push(Routes.category(category.id)),
                 child: Text(context.l10n.seeAll),
               ),

@@ -11,9 +11,10 @@ import { getStorage } from 'firebase-admin/storage';
 import * as functionsV1 from 'firebase-functions/v1';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 
-import { buildLiveMessage } from './message.js';
+import { buildLiveMessage, buildReminderMessage, dueForReminder } from './message.js';
 
 initializeApp();
 
@@ -46,6 +47,8 @@ export const cleanupDeletedUser = functionsV1
     const db = getFirestore();
     const results = await Promise.allSettled([
       db.doc(`users/${user.uid}`).delete(),
+      deleteWhere(db.collectionGroup('comments').where('uid', '==', user.uid)),
+      deleteWhere(db.collectionGroup('likes').where('uid', '==', user.uid)),
       db.doc(`admins/${user.uid}`).get().then((s) => (s.exists && !s.data().owner ? s.ref.delete() : null)),
       getStorage().bucket().file(`users/${user.uid}/avatar.jpg`).delete({ ignoreNotFound: true }),
     ]);
@@ -53,3 +56,51 @@ export const cleanupDeletedUser = functionsV1
     if (failed.length) logger.error('cleanup partially failed', { uid: user.uid, failed: failed.map((f) => String(f.reason)) });
     else logger.info('deleted user data cleaned up', { uid: user.uid });
   });
+
+async function deleteWhere(query) {
+  const snap = await query.get();
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = getFirestore().batch();
+    snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
+// liveHousekeeping (every minute):
+//  1. "Starts in 15 minutes" push for scheduled lives (once each).
+//  2. Peak concurrent viewers for lives in progress → video_stats/{id}.peakViewers.
+export const liveHousekeeping = onSchedule(
+  { schedule: 'every 1 minutes', region: 'europe-west1', retryCount: 0 },
+  async () => {
+    const db = getFirestore();
+    const now = new Date();
+
+    // 1. Reminders
+    const soon = await db.collection('videos')
+      .where('status', '==', 'scheduled')
+      .where('scheduledAt', '<=', new Date(now.getTime() + 15 * 60 * 1000))
+      .get();
+    const candidates = soon.docs.map((d) => ({ id: d.id, ...d.data(), scheduledAt: d.get('scheduledAt')?.toDate?.() }));
+    for (const v of dueForReminder(candidates, now)) {
+      try {
+        await getMessaging().send(buildReminderMessage(v));
+        await db.doc(`videos/${v.id}`).update({ reminderSent: true });
+        logger.info('reminder sent', { id: v.id });
+      } catch (err) {
+        logger.error('reminder failed', { id: v.id, err: String(err) });
+      }
+    }
+
+    // 2. Peak viewers
+    const live = await db.collection('videos').where('status', '==', 'live').get();
+    for (const v of live.docs) {
+      const since = new Date(now.getTime() - 75 * 1000);
+      const count = (await v.ref.collection('viewers').where('lastSeen', '>', since).count().get()).data().count;
+      const stats = db.doc(`video_stats/${v.id}`);
+      await db.runTransaction(async (tx) => {
+        const cur = (await tx.get(stats)).get('peakViewers') ?? 0;
+        if (count > cur) tx.set(stats, { peakViewers: count }, { merge: true });
+      });
+    }
+  },
+);

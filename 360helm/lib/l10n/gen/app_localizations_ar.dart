@@ -779,4 +779,118 @@ class AppLocalizationsAr extends AppLocalizations {
   String deletePersonConfirm(String name) {
     return 'حذف \"$name\"؟ سيتم إزالته من كل الفيديوهات.';
   }
+
+  @override
+  String get like => 'إعجاب';
+
+  @override
+  String get commentsLabel => 'التعليقات';
+
+  @override
+  String get share => 'مشاركة';
+
+  @override
+  String get saySomething => 'اكتب تعليقاً…';
+
+  @override
+  String get commentsOff => 'التعليقات متوقفة';
+
+  @override
+  String get noCommentsYet => 'لا توجد تعليقات بعد. كن الأول!';
+
+  @override
+  String get deleteComment => 'حذف التعليق';
+
+  @override
+  String get commentTooFast => 'تمهّل قليلاً…';
+
+  @override
+  String shareText(String title, String url) {
+    return 'شاهد \"$title\" بتقنية 360° على 360HELM: $url';
+  }
+
+  @override
+  String get allowComments => 'السماح بالتعليقات والدردشة المباشرة';
+
+  @override
+  String get scheduleFor => 'موعد البث';
+
+  @override
+  String get pickDateTime => 'حدد التاريخ والوقت (اختياري)';
+
+  @override
+  String get clearSchedule => 'مسح';
+
+  @override
+  String startsIn(String time) {
+    return 'يبدأ خلال $time';
+  }
+
+  @override
+  String get startingSoon => 'يبدأ قريباً';
+
+  @override
+  String get upcomingLive => 'بث قادم';
+
+  @override
+  String daysShort(int n) {
+    return '$n ي';
+  }
+
+  @override
+  String hoursShort(int n) {
+    return '$n س';
+  }
+
+  @override
+  String minutesShort(int n) {
+    return '$n د';
+  }
+
+  @override
+  String secondsShort(int n) {
+    return '$n ث';
+  }
+
+  @override
+  String get goLiveNotify => 'ابدأ البث وأرسل الإشعار';
+
+  @override
+  String goLiveNotifyConfirm(String title) {
+    return 'بدء \"$title\" الآن وإرسال إشعار لكل المستخدمين؟';
+  }
+
+  @override
+  String get liveAndNotified => 'أنت على الهواء، وتم إشعار الجميع';
+
+  @override
+  String get stats => 'الإحصائيات';
+
+  @override
+  String get totalViews => 'المشاهدات';
+
+  @override
+  String get totalLikes => 'الإعجابات';
+
+  @override
+  String get totalShares => 'المشاركات';
+
+  @override
+  String get peakViewers => 'أعلى مشاهدة متزامنة';
+
+  @override
+  String get topVideos => 'الأكثر مشاهدة';
+
+  @override
+  String get privacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get termsOfUse => 'شروط الاستخدام';
+
+  @override
+  String get legalNotice =>
+      'بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.';
+
+  @override
+  String get about => 'حول';
 }

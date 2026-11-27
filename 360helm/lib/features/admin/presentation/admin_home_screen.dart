@@ -16,6 +16,7 @@ import 'admin_providers.dart';
 import 'admin_widgets.dart';
 import 'category_form_screen.dart';
 import 'people_admin.dart';
+import 'stats_tab.dart';
 import 'person_form_screen.dart';
 import 'users_tab.dart';
 import 'video_form_screen.dart';
@@ -31,7 +32,7 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 5, vsync: this)
+  late final TabController _tabs = TabController(length: 6, vsync: this)
     ..addListener(() => setState(() {}));
 
   @override
@@ -68,13 +69,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
         label: Text(l.addCategory),
       ),
       3 => FloatingActionButton.extended(
-          key: const Key('add_person'),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.black,
-          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PersonFormScreen())),
-          icon: const Icon(Icons.add_rounded),
-          label: Text(l.newPerson),
+        key: const Key('add_person'),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.black,
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => const PersonFormScreen()),
         ),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(l.newPerson),
+      ),
       _ => null,
     };
     return Scaffold(
@@ -93,15 +97,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
             ),
             Tab(text: l.categories, icon: const Icon(Icons.category_outlined)),
             Tab(text: l.liveControl, icon: const Icon(Icons.sensors_rounded)),
-            Tab(text: l.peopleTab, icon: const Icon(Icons.mic_external_on_outlined)),
+            Tab(
+              text: l.peopleTab,
+              icon: const Icon(Icons.mic_external_on_outlined),
+            ),
             Tab(text: l.users, icon: const Icon(Icons.group_outlined)),
+            Tab(text: l.stats, icon: const Icon(Icons.insights_outlined)),
           ],
         ),
       ),
       floatingActionButton: fab,
       body: TabBarView(
         controller: _tabs,
-        children: const [_ContentTab(), _CategoriesTab(), _LiveTab(), PeopleTab(), UsersTab()],
+        children: const [
+          _ContentTab(),
+          _CategoriesTab(),
+          _LiveTab(),
+          PeopleTab(),
+          UsersTab(),
+          StatsTab(),
+        ],
       ),
     );
   }
@@ -301,7 +316,10 @@ class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
       data: (fetched) {
         final cats = _optimistic ?? fetched;
         if (cats.isEmpty) {
-          return EmptyState(icon: Icons.category_outlined, title: l.noCategoriesYet);
+          return EmptyState(
+            icon: Icons.category_outlined,
+            title: l.noCategoriesYet,
+          );
         }
         return Column(
           children: [
@@ -549,41 +567,57 @@ class _LiveTab extends ConsumerWidget {
               child: Material(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(14),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  title: Text(
-                    v.localizedTitle(lang),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    v.isLiveNow ? l.live : (v.isReplay ? l.replay : l.upcoming),
-                  ),
-                  trailing: v.isLiveNow
-                      ? const LiveBadge()
-                      : FilledButton(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  v.localizedTitle(lang),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  v.isLiveNow
+                                      ? l.live
+                                      : (v.isReplay ? l.replay : l.upcoming),
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (v.isLiveNow) const LiveBadge(),
+                        ],
+                      ),
+                      if (!v.isLiveNow) ...[
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
                           key: Key('go_live_${v.id}'),
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 38),
+                            minimumSize: const Size.fromHeight(42),
                             backgroundColor: AppColors.live,
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: () async {
-                            final title = v.localizedTitle(lang);
-                            if (await confirmDialog(
-                              context,
-                              message: l.goLiveConfirm(title),
-                              confirm: l.goLive,
-                            )) {
-                              await ref
-                                  .read(adminRepositoryProvider)
-                                  .goLive(v.id);
-                            }
-                          },
-                          child: Text(l.goLive),
+                          icon: const Icon(Icons.sensors_rounded, size: 18),
+                          onPressed: () => _goLiveAndNotify(context, ref, v),
+                          label: Text(l.goLiveNotify),
                         ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -591,16 +625,58 @@ class _LiveTab extends ConsumerWidget {
     );
   }
 
-  Future<void> _sendNotification(BuildContext context, WidgetRef ref, Video live) async {
+  /// One tap: go live + push "360HELM is live now" to everyone.
+  Future<void> _goLiveAndNotify(
+    BuildContext context,
+    WidgetRef ref,
+    Video v,
+  ) async {
+    final l = context.l10n;
+    final lang = Localizations.localeOf(context).languageCode;
+    final title = v.localizedTitle(lang);
+    final ok = await confirmDialog(
+      context,
+      message: l.goLiveNotifyConfirm(title),
+      confirm: l.goLiveNotify,
+    );
+    if (!ok || !context.mounted) return;
+    final repo = ref.read(adminRepositoryProvider);
+    try {
+      await repo.goLive(v.id);
+      await repo.sendNotification(
+        title: l.notifDefaultTitle,
+        body: title,
+        videoId: v.id,
+      );
+      if (context.mounted) context.showSnack(l.liveAndNotified);
+    } catch (_) {
+      if (context.mounted) context.showSnack(l.errorGeneric, error: true);
+    }
+  }
+
+  Future<void> _sendNotification(
+    BuildContext context,
+    WidgetRef ref,
+    Video live,
+  ) async {
     final l = context.l10n;
     final lang = Localizations.localeOf(context).languageCode;
     final result = await showDialog<(String, String)>(
       context: context,
-      builder: (_) => _NotifyDialog(title: l.notifDefaultTitle, body: live.localizedTitle(lang)),
+      builder: (_) => _NotifyDialog(
+        title: l.notifDefaultTitle,
+        body: live.localizedTitle(lang),
+      ),
     );
     if (result == null) return;
     try {
-      await ref.read(adminRepositoryProvider).sendNotification(title: result.$1, body: result.$2, videoId: live.id);
+      await ref
+          .read(adminRepositoryProvider)
+          .sendNotification(
+            title: result.$1,
+            body: result.$2,
+            videoId: live.id,
+          );
       if (context.mounted) context.showSnack(l.notificationQueued);
     } catch (_) {
       if (context.mounted) context.showSnack(l.errorGeneric, error: true);
@@ -634,13 +710,26 @@ class _NotifyDialogState extends State<_NotifyDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(l.sendNotification),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: _title, decoration: InputDecoration(labelText: l.notifTitle)),
-        const SizedBox(height: 12),
-        TextField(controller: _body, maxLines: 3, decoration: InputDecoration(labelText: l.notifBody)),
-      ]),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _title,
+            decoration: InputDecoration(labelText: l.notifTitle),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _body,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: l.notifBody),
+          ),
+        ],
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.cancel),
+        ),
         FilledButton(
           key: const Key('confirm_send'),
           onPressed: () => Navigator.pop(context, (_title.text, _body.text)),

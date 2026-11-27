@@ -30,6 +30,13 @@ final liveNowProvider = Provider<Video?>((ref) {
   return live.isEmpty ? null : live.first;
 });
 
+/// The next scheduled live (soonest first) for the countdown card.
+final nextUpcomingProvider = Provider<Video?>((ref) {
+  final list = (ref.watch(publishedVideosProvider).value ?? const <Video>[]).where((v) => v.isScheduledAhead).toList()
+    ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
+  return list.isEmpty ? null : list.first;
+});
+
 final featuredVideosProvider = Provider<List<Video>>((ref) => (ref.watch(publishedVideosProvider).value ?? const [])
     .where((v) => v.isFeatured && !v.isLiveNow && !v.isUpcoming)
     .take(6)

@@ -13,6 +13,7 @@ import 'widgets/category_row.dart';
 import 'widgets/featured_carousel.dart';
 import 'widgets/live_now_banner.dart';
 import 'widgets/person_widgets.dart';
+import 'widgets/upcoming_banner.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -24,6 +25,7 @@ class HomeScreen extends ConsumerWidget {
     final categoriesAsync = ref.watch(categoriesProvider);
     final live = ref.watch(liveNowProvider);
     final featured = ref.watch(featuredVideosProvider);
+    final upcoming = ref.watch(nextUpcomingProvider);
     final isAdmin = ref.watch(isAdminProvider).value ?? false;
 
     Widget body;
@@ -46,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
           if (ref.watch(videosByCategoryProvider(c.id)).isNotEmpty)
             CategoryRow(category: c, videos: ref.watch(videosByCategoryProvider(c.id))),
       ];
-      if (live == null && featured.isEmpty && rows.isEmpty) {
+      if (live == null && upcoming == null && featured.isEmpty && rows.isEmpty) {
         body = SliverFillRemaining(
           hasScrollBody: false,
           child: EmptyState(
@@ -66,6 +68,7 @@ class HomeScreen extends ConsumerWidget {
         body = SliverList.list(
           children: [
             if (live != null) LiveNowBanner(video: live),
+            if (upcoming != null) UpcomingBanner(video: upcoming),
             if (featured.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 10),

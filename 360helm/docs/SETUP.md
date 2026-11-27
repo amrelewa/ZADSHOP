@@ -204,11 +204,17 @@ Security → Developer Mode → on*).
 ## 10. Push notifications ("360HELM is live now")
 
 1. Do step 7 iOS 1–2 (upload the APNs key). Without it, iPhones get no pushes.
-2. Deploy the Cloud Function that sends the push (Blaze plan required, step 2.2):
+2. Deploy the Cloud Functions + indexes (Blaze plan required, step 2.2):
    ```bash
    cd functions && npm install && cd ..
-   firebase deploy --only functions
+   firebase deploy --only functions,firestore:rules,firestore:indexes,storage
    ```
+   This deploys three functions:
+   - `sendLiveNotification` sends your "We're live" pushes.
+   - `liveHousekeeping` runs every minute: the "starts in 15 minutes" reminder
+     for scheduled lives, and peak live viewers for the stats.
+   - `cleanupDeletedUser` deletes a user's profile, photo, comments and likes
+     when they delete their account.
 3. Every phone that opens the app asks for notification permission and
    subscribes to the topic `live`. In the app: **Admin panel → Live → Send
    notification**. The function sends it and writes `sentAt` (or `error`) on
@@ -232,6 +238,44 @@ Later, with your own server (Mux / AWS IVS), choose **Own server** and paste
 the `.m3u8` URL. Everything else stays the same, and VR split-screen works for
 those streams. The server must send `Access-Control-Allow-Origin: *`.
 
+## 12. App Check (block requests that don't come from your app)
+
+1. 🖐 Firebase → **App Check** → register both apps:
+   - **Android:** Play Integrity. Also enable the **Play Integrity API** in
+     Google Cloud console and add your SHA-256 (step 5).
+   - **iOS:** **App Attest**. Xcode → Runner → Signing & Capabilities → + **App Attest**.
+2. Run a **debug** build once. The console log prints an *App Check debug
+   token*. Firebase → App Check → *Manage debug tokens* → add it (simulators and
+   your dev phone need this).
+3. Watch the **App Check → APIs** metrics for a few days. When ~100% of
+   requests are "verified", press **Enforce** for Cloud Firestore, Storage and
+   Authentication. ⚠️ Don't enforce before that, or older app versions will stop working.
+
+## 13. Privacy policy & terms (required by both stores)
+
+1. Open `docs/legal/privacy.html` and `docs/legal/terms.html`. Replace every
+   `[BRACKETED]` placeholder: company name, address, country, contact emails.
+   **Have a lawyer review them.** They're drafts based on what the app actually collects.
+2. Upload them to your site as **https://360helm.com/privacy** and
+   **https://360helm.com/terms**. The app links there from Profile and the
+   sign-in screens (`lib/core/config/app_config.dart`).
+3. App Store Connect: *App Privacy* → declare:
+   - **Contact info:** name, email, phone.
+   - **User content:** photos, comments.
+   - **Identifiers:** user ID.
+   - **Usage data:** product interaction.
+
+   All are linked to the user, used for app functionality, **not** for tracking.
+   Google Play: *Data safety* → the same. Also add the **account deletion URL**
+   (Play requires a web link; a page telling users to use Profile → Delete account
+   is enough).
+
+## 14. Share links
+
+Shared videos use `https://360helm.com/watch/{videoId}`. Make that URL show a
+small page with the 360HELM logo and App Store / Google Play buttons. Later, add
+Android App Links + iOS Universal Links so the link opens the app directly.
+
 ---
 
 ## ✅ Phase 2–5 acceptance checklist
@@ -250,6 +294,14 @@ those streams. The server must send `Access-Control-Allow-Origin: *`.
 - [ ] A new account is a **viewer** (no Admin badge, no admin panel)
 - [ ] Admin → Users: make it admin → its Profile shows Admin within seconds; make it viewer again
 - [ ] Block it → it sees "Account suspended"; unblock → back to normal
+- [ ] Live: comments appear for everyone within a second; like shows hearts; share opens the share sheet
+- [ ] Recorded video: comments sheet; long-press your own comment → delete; admin can delete any
+- [ ] Admin: turn "Allow comments" off → viewers see "Comments are turned off"
+- [ ] Schedule a live 20 min ahead → Home shows the countdown; push "starts in 15 minutes" arrives
+- [ ] Live tab: **Go live & notify** → live + push in one tap
+- [ ] Stats tab shows views / likes / comments / shares and peak viewers after a live
+- [ ] Profile → Delete account (test account) → back to sign-in; its comments disappear
+- [ ] Profile → Privacy policy / Terms open your website
 
 ## ✅ Phase 1 acceptance checklist
 

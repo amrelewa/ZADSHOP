@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/locale/locale_controller.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/l10n_ext.dart';
+import '../../../core/widgets/legal_links.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/auth_providers.dart';
 import 'user_avatar.dart';
@@ -87,6 +89,21 @@ class ProfileScreen extends ConsumerWidget {
                 onSelectionChanged: (s) =>
                     ref.read(localeControllerProvider.notifier).setLocale(Locale(s.first)),
               ),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          _Section(children: [
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: Text(l.privacyPolicy),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: () => openExternal(AppConfig.privacyUrl),
+            ),
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: Text(l.termsOfUse),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: () => openExternal(AppConfig.termsUrl),
             ),
           ]),
           const SizedBox(height: 16),

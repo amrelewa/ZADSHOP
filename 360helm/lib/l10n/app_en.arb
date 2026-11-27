@@ -389,5 +389,90 @@
         "type": "String"
       }
     }
-  }
+  },
+  "like": "Like",
+  "commentsLabel": "Comments",
+  "share": "Share",
+  "saySomething": "Say something…",
+  "commentsOff": "Comments are turned off",
+  "noCommentsYet": "No comments yet. Be the first!",
+  "deleteComment": "Delete comment",
+  "commentTooFast": "Slow down a little…",
+  "shareText": "Watch \"{title}\" in 360° on 360HELM: {url}",
+  "@shareText": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "allowComments": "Allow comments & live chat",
+  "scheduleFor": "Scheduled for",
+  "pickDateTime": "Set date & time (optional)",
+  "clearSchedule": "Clear",
+  "startsIn": "Starts in {time}",
+  "@startsIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "startingSoon": "Starting soon",
+  "upcomingLive": "UPCOMING LIVE",
+  "daysShort": "{n}d",
+  "@daysShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursShort": "{n}h",
+  "@hoursShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesShort": "{n}m",
+  "@minutesShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "secondsShort": "{n}s",
+  "@secondsShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "goLiveNotify": "Go live & notify",
+  "goLiveNotifyConfirm": "Start \"{title}\" now and notify all users?",
+  "@goLiveNotifyConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "liveAndNotified": "You're live, and everyone was notified",
+  "stats": "Stats",
+  "totalViews": "Views",
+  "totalLikes": "Likes",
+  "totalShares": "Shares",
+  "peakViewers": "Peak live viewers",
+  "topVideos": "Top videos",
+  "privacyPolicy": "Privacy policy",
+  "termsOfUse": "Terms of use",
+  "legalNotice": "By continuing, you agree to our Terms of use and Privacy policy.",
+  "about": "About"
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,8 @@ import '../../catalog/domain/video_source.dart';
 import '../../catalog/presentation/catalog_providers.dart';
 import '../../catalog/presentation/widgets/badges.dart';
 import '../../catalog/presentation/widgets/video_thumb.dart';
+import '../../engagement/presentation/engagement_providers.dart';
+import '../../engagement/presentation/engagement_widgets.dart';
 import '../domain/player_view_controller.dart';
 import 'player_surface.dart';
 
@@ -57,6 +60,7 @@ class _PlayerState extends ConsumerState<_Player> {
   Timer? _hideTimer, _presenceTimer, _hintTimer;
   bool _controlsVisible = true;
   bool _hintVisible = true;
+  bool _chatVisible = true;
   late final String? _uid = ref.read(currentUidProvider);
   // Captured up front: `ref` must not be used in dispose().
   late final PresenceRepository _presence = ref.read(presenceRepositoryProvider);
@@ -67,6 +71,7 @@ class _PlayerState extends ConsumerState<_Player> {
   void initState() {
     super.initState();
     _presence; // resolve while mounted
+    ref.read(engagementRepositoryProvider).recordView(_v.id).catchError((_) {});
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     _c.addListener(_onController);
@@ -303,6 +308,31 @@ class _PlayerState extends ConsumerState<_Player> {
               ),
             ),
           ),
+
+          // Likes / comments / share + live chat (hidden in VR: it would sit in front of your eyes).
+          if (!_c.vrEnabled) ...[
+            PositionedDirectional(
+              end: 12,
+              bottom: 100,
+              child: SafeArea(
+                child: EngagementBar(
+                  video: _v,
+                  onComments: () => _v.isLiveNow ? setState(() => _chatVisible = !_chatVisible) : showCommentsSheet(context, _v),
+                ),
+              ),
+            ),
+            if (_v.isLiveNow && _chatVisible)
+              PositionedDirectional(
+                start: 12,
+                bottom: 76,
+                child: SafeArea(
+                  child: SizedBox(
+                    width: math.min(MediaQuery.sizeOf(context).width * 0.68, 380),
+                    child: LiveChatOverlay(video: _v),
+                  ),
+                ),
+              ),
+          ],
 
           // Controls.
           IgnorePointer(

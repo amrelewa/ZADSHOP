@@ -10,6 +10,7 @@ import 'package:helm360/features/auth/presentation/auth_providers.dart';
 import 'package:helm360/features/catalog/domain/video.dart';
 import 'package:helm360/features/catalog/domain/video_source.dart';
 import 'package:helm360/features/catalog/presentation/catalog_providers.dart';
+import 'package:helm360/features/engagement/presentation/engagement_providers.dart';
 import 'package:helm360/features/live/data/push_notifications.dart';
 import 'package:helm360/features/live/presentation/push_binder.dart';
 import 'package:helm360/features/player/data/motion_tracker.dart';
@@ -100,6 +101,7 @@ Future<void> pumpHelmApp(
         catalogRepositoryProvider.overrideWithValue(store),
         adminRepositoryProvider.overrideWithValue(store),
         usersRepositoryProvider.overrideWithValue(store),
+        engagementRepositoryProvider.overrideWithValue(store),
         presenceRepositoryProvider.overrideWithValue(store),
         pushNotificationsProvider.overrideWithValue(NoopPushNotifications()),
         playerSurfaceBuilderProvider.overrideWithValue(realPlayer ? defaultPlayerSurface : fakeSurface),

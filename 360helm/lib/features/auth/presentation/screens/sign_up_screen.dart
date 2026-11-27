@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/utils/l10n_ext.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/gradient_button.dart';
+import '../../../../core/widgets/legal_links.dart';
 import '../../../../core/widgets/or_divider.dart';
 import '../auth_controller.dart';
 import '../widgets/auth_error_listener.dart';
@@ -103,6 +104,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 OrDivider(label: l.or),
                 const SizedBox(height: 24),
                 const SocialButtons(),
+                const SizedBox(height: 16),
+                const LegalNotice(),
                 const SizedBox(height: 16),
                 Wrap(
                   alignment: WrapAlignment.center,

@@ -44,6 +44,23 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
   late bool _featured = _v?.isFeatured ?? false;
   late bool _published = _v?.isPublished ?? true;
   late List<String> _people = [...?_v?.peopleIds];
+  late DateTime? _scheduledAt = _v?.scheduledAt;
+  late bool _commentsEnabled = _v?.commentsEnabled ?? true;
+
+  Future<void> _pickSchedule() async {
+    final now = DateTime.now();
+    final initial = _scheduledAt ?? now.add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? now : initial,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+    if (time == null) return;
+    setState(() => _scheduledAt = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+  }
   Uint8List? _thumb;
   bool _saving = false;
 
@@ -95,6 +112,9 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
         isPublished: _published,
         thumbnailUrl: thumbUrl,
         peopleIds: _people,
+        commentsEnabled: _commentsEnabled,
+        scheduledAt: _type == VideoType.live ? _scheduledAt : null,
+        clearSchedule: _type != VideoType.live || _scheduledAt == null,
       ));
       if (!mounted) return;
       context.showSnack(context.l10n.saved);
@@ -131,6 +151,22 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
               selected: {_type},
               onSelectionChanged: (s) => setState(() => _type = s.first),
             ),
+            if (_type == VideoType.live) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                key: const Key('video_schedule'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_rounded),
+                title: Text(_scheduledAt == null
+                    ? l.pickDateTime
+                    : '${l.scheduleFor}: ${MaterialLocalizations.of(context).formatMediumDate(_scheduledAt!)} · '
+                        '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_scheduledAt!))}'),
+                trailing: _scheduledAt == null
+                    ? const Icon(Icons.chevron_right_rounded)
+                    : TextButton(onPressed: () => setState(() => _scheduledAt = null), child: Text(l.clearSchedule)),
+                onTap: _pickSchedule,
+              ),
+            ],
             const SizedBox(height: 18),
             TextFormField(
               key: const Key('video_title'),
@@ -230,6 +266,12 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
               title: Text(l.featuredSwitch),
               value: _featured,
               onChanged: (v) => setState(() => _featured = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.allowComments),
+              value: _commentsEnabled,
+              onChanged: (v) => setState(() => _commentsEnabled = v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

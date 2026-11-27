@@ -95,25 +95,36 @@ void main() {
     await t.pumpFor(const Duration(milliseconds: 600));
     await store.endLive('live1');
     await t.pumpFor(const Duration(milliseconds: 300));
+    // One tap: go live + notify everyone.
+    await t.ensureVisible(find.byKey(Key('go_live_${created.id}')));
+    await t.pumpFor(const Duration(milliseconds: 300));
     await t.tap(find.byKey(Key('go_live_${created.id}')));
     await t.pumpFor(const Duration(milliseconds: 400));
-    await t.tap(find.text('Go live').last); // confirm dialog
+    await t.tap(find.text('Go live & notify').last); // confirm dialog
     await t.pumpFor(const Duration(milliseconds: 600));
     expect(find.text("You're live"), findsOneWidget);
+    expect(store.sentNotifications.single.videoId, created.id);
+    expect(store.sentNotifications.single.title, contains('live'));
 
-    // Push notification.
+    // Extra push with a custom message.
+    await t.ensureVisible(find.byKey(const Key('send_notification')));
+    await t.pumpFor(const Duration(milliseconds: 300));
     await t.tap(find.byKey(const Key('send_notification')));
     await t.pumpFor(const Duration(milliseconds: 400));
     await t.tap(find.byKey(const Key('confirm_send')));
     await t.pumpFor(const Duration(milliseconds: 600));
-    expect(store.sentNotifications.single.videoId, created.id);
-    expect(store.sentNotifications.single.title, contains('live'));
+    expect(store.sentNotifications, hasLength(2));
 
     // End live → replay.
+    await t.ensureVisible(find.text('End live').first);
+    await t.pumpFor(const Duration(milliseconds: 300));
     await t.tap(find.text('End live').first);
     await t.pumpFor(const Duration(milliseconds: 400));
     await t.tap(find.text('End live').last);
     await t.pumpFor(const Duration(milliseconds: 600));
+    final liveList = find.ancestor(of: find.textContaining('1. Stream'), matching: find.byType(Scrollable)).first;
+    await t.drag(liveList, const Offset(0, 800)); // back to the top of the Live tab
+    await t.pumpFor(const Duration(milliseconds: 300));
     expect(find.text("You're not live"), findsOneWidget);
     expect(store.byId(created.id)!.isReplay, isTrue);
   });

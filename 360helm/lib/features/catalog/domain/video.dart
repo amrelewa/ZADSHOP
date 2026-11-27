@@ -34,6 +34,7 @@ class Video {
     this.createdAt,
     this.access = VideoAccess.free,
     this.peopleIds = const [],
+    this.commentsEnabled = true,
   });
 
   final String id;
@@ -61,6 +62,12 @@ class Video {
 
   /// Optional: artists / bands / people / companies in this video.
   final List<String> peopleIds;
+
+  /// Admin can turn comments / live chat off per video.
+  final bool commentsEnabled;
+
+  /// Scheduled in the future (shows a countdown on Home).
+  bool get isScheduledAhead => isUpcoming && scheduledAt != null && scheduledAt!.isAfter(DateTime.now());
 
   bool get isLiveNow => type == VideoType.live && status == VideoStatus.live;
   bool get isReplay => type == VideoType.live && status == VideoStatus.ended;
@@ -101,6 +108,8 @@ class Video {
     DateTime? createdAt,
     VideoAccess? access,
     List<String>? peopleIds,
+    bool? commentsEnabled,
+    bool clearSchedule = false,
   }) =>
       Video(
         id: id ?? this.id,
@@ -117,12 +126,13 @@ class Video {
         source: source ?? this.source,
         stereo: stereo ?? this.stereo,
         durationSec: durationSec ?? this.durationSec,
-        scheduledAt: scheduledAt ?? this.scheduledAt,
+        scheduledAt: clearSchedule ? null : (scheduledAt ?? this.scheduledAt),
         startedAt: startedAt ?? this.startedAt,
         endedAt: endedAt ?? this.endedAt,
         publishedAt: publishedAt ?? this.publishedAt,
         createdAt: createdAt ?? this.createdAt,
         access: access ?? this.access,
         peopleIds: peopleIds ?? this.peopleIds,
+        commentsEnabled: commentsEnabled ?? this.commentsEnabled,
       );
 }

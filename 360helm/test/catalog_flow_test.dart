@@ -26,8 +26,10 @@ void main() {
     expect(find.text('Featured'), findsOneWidget);
     expect(find.text('Concerts'), findsOneWidget);
 
-    await t.scrollUntilVisible(find.text('Cars'), 200, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('See all').at(1));
+    await t.scrollUntilVisible(find.byKey(const Key('see_all_cars')), 200, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -250)); // clear the bottom nav bar
+    await t.pumpFor(const Duration(milliseconds: 300));
+    await t.tap(find.byKey(const Key('see_all_cars')));
     await t.pumpFor(const Duration(milliseconds: 600));
     expect(find.text('Desert road at sunset'), findsOneWidget);
     expect(find.text('The road behind'), findsOneWidget);

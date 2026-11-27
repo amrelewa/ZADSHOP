@@ -82,6 +82,23 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Public counters. Clients may only add 1 view / 1 share at a time;
+    // peakViewers is written by the server (Cloud Function) only.
+    function plusOneOrSame(field) {
+      let before = resource == null ? 0 : resource.data.get(field, 0);
+      let after = request.resource.data.get(field, 0);
+      return after == before || after == before + 1;
+    }
+
+    match /video_stats/{videoId} {
+      allow read: if canView();
+      allow create, update: if canView()
+        && request.resource.data.keys().hasOnly(['views', 'shares', 'peakViewers'])
+        && plusOneOrSame('views') && plusOneOrSame('shares')
+        && request.resource.data.get('peakViewers', 0) == (resource == null ? 0 : resource.data.get('peakViewers', 0));
+      allow delete: if isAdmin();
+    }
+
     // Artists, bands, people and companies featured in videos (optional).
     match /people/{personId} {
       allow read: if canView();
@@ -93,6 +110,34 @@ service cloud.firestore {
       // `isPublished == true` (the app does), otherwise they're rejected.
       allow read: if isAdmin() || (canView() && resource.data.isPublished == true);
       allow write: if isAdmin();
+
+      // Likes: one doc per user (counted with count()).
+      match /likes/{uid} {
+        allow read: if canView();
+        allow create: if isOwner(uid) && canView()
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.createdAt == request.time;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      // Comments / live chat.
+      match /comments/{commentId} {
+        allow read: if canView();
+        allow create: if canView()
+          && request.resource.data.keys().hasOnly(['uid', 'authorName', 'authorPhoto', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() <= 80
+          && request.resource.data.createdAt == request.time
+          && get(/databases/$(database)/documents/videos/$(videoId)).data.get('commentsEnabled', true) == true
+          && get(/databases/$(database)/documents/videos/$(videoId)).data.isPublished == true;
+        allow update: if false;
+        allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      }
 
       // Live presence (viewer count): one doc per viewer, heartbeat only.
       match /viewers/{uid} {

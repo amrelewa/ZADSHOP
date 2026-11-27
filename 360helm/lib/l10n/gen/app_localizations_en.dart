@@ -784,4 +784,118 @@ class AppLocalizationsEn extends AppLocalizations {
   String deletePersonConfirm(String name) {
     return 'Delete \"$name\"? They\'ll be removed from all videos.';
   }
+
+  @override
+  String get like => 'Like';
+
+  @override
+  String get commentsLabel => 'Comments';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get saySomething => 'Say something…';
+
+  @override
+  String get commentsOff => 'Comments are turned off';
+
+  @override
+  String get noCommentsYet => 'No comments yet. Be the first!';
+
+  @override
+  String get deleteComment => 'Delete comment';
+
+  @override
+  String get commentTooFast => 'Slow down a little…';
+
+  @override
+  String shareText(String title, String url) {
+    return 'Watch \"$title\" in 360° on 360HELM: $url';
+  }
+
+  @override
+  String get allowComments => 'Allow comments & live chat';
+
+  @override
+  String get scheduleFor => 'Scheduled for';
+
+  @override
+  String get pickDateTime => 'Set date & time (optional)';
+
+  @override
+  String get clearSchedule => 'Clear';
+
+  @override
+  String startsIn(String time) {
+    return 'Starts in $time';
+  }
+
+  @override
+  String get startingSoon => 'Starting soon';
+
+  @override
+  String get upcomingLive => 'UPCOMING LIVE';
+
+  @override
+  String daysShort(int n) {
+    return '${n}d';
+  }
+
+  @override
+  String hoursShort(int n) {
+    return '${n}h';
+  }
+
+  @override
+  String minutesShort(int n) {
+    return '${n}m';
+  }
+
+  @override
+  String secondsShort(int n) {
+    return '${n}s';
+  }
+
+  @override
+  String get goLiveNotify => 'Go live & notify';
+
+  @override
+  String goLiveNotifyConfirm(String title) {
+    return 'Start \"$title\" now and notify all users?';
+  }
+
+  @override
+  String get liveAndNotified => 'You\'re live, and everyone was notified';
+
+  @override
+  String get stats => 'Stats';
+
+  @override
+  String get totalViews => 'Views';
+
+  @override
+  String get totalLikes => 'Likes';
+
+  @override
+  String get totalShares => 'Shares';
+
+  @override
+  String get peakViewers => 'Peak live viewers';
+
+  @override
+  String get topVideos => 'Top videos';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get termsOfUse => 'Terms of use';
+
+  @override
+  String get legalNotice =>
+      'By continuing, you agree to our Terms of use and Privacy policy.';
+
+  @override
+  String get about => 'About';
 }

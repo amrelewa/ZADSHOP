@@ -12,6 +12,7 @@ import 'demo/demo_auth_repository.dart';
 import 'demo/demo_catalog.dart';
 import 'features/admin/presentation/admin_providers.dart';
 import 'features/catalog/presentation/catalog_providers.dart';
+import 'features/engagement/presentation/engagement_providers.dart';
 import 'features/live/data/push_notifications.dart';
 import 'features/live/presentation/push_binder.dart';
 import 'features/auth/presentation/auth_providers.dart';
@@ -19,7 +20,7 @@ import 'features/auth/presentation/auth_providers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance(); // browser localStorage
-  final catalog = DemoCatalog();
+  final catalog = DemoCatalog(liveChat: true);
 
   runApp(
     ProviderScope(
@@ -31,6 +32,7 @@ Future<void> main() async {
           return uid == null ? Stream.value(null) : catalog.watchProfile(uid);
         }),
         usersRepositoryProvider.overrideWithValue(catalog),
+        engagementRepositoryProvider.overrideWithValue(catalog),
         catalogRepositoryProvider.overrideWithValue(catalog),
         adminRepositoryProvider.overrideWithValue(catalog),
         presenceRepositoryProvider.overrideWithValue(catalog),

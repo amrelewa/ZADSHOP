@@ -5,7 +5,7 @@ import {
   assertFails, assertSucceeds, initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where, serverTimestamp,
 } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
@@ -175,6 +175,48 @@ describe('live presence', () => {
   it('viewer can leave', async () => {
     await assertSucceeds(setDoc(vref(viewer(), 'alice'), { lastSeen: serverTimestamp() }));
     await assertSucceeds(deleteDoc(vref(viewer(), 'alice')));
+  });
+});
+
+describe('engagement', () => {
+  const like = (db, uid) => doc(db, `videos/pub/likes/${uid}`);
+  const comment = (uid, text, extra = {}) => ({ uid, authorName: 'A', authorPhoto: null, text, createdAt: serverTimestamp(), ...extra });
+  it('likes: only your own, one per user', async () => {
+    await assertSucceeds(setDoc(like(viewer(), 'alice'), { uid: 'alice', createdAt: serverTimestamp() }));
+    await assertFails(setDoc(like(viewer(), 'bob'), { uid: 'bob', createdAt: serverTimestamp() }));
+    await assertFails(setDoc(like(viewer(), 'alice'), { uid: 'alice', createdAt: serverTimestamp(), extra: 1 }));
+    await assertSucceeds(deleteDoc(like(viewer(), 'alice')));
+  });
+  it('comments: real author, 1–300 chars, published video', async () => {
+    const c = collection(viewer(), 'videos/pub/comments');
+    await assertSucceeds(addDoc(c, comment('alice', 'Amazing!')));
+    await assertFails(addDoc(c, comment('bob', 'impersonating')));
+    await assertFails(addDoc(c, comment('alice', 'x'.repeat(301))));
+    await assertFails(addDoc(c, comment('alice', '')));
+    await assertFails(addDoc(collection(viewer(), 'videos/draft/comments'), comment('alice', 'hi')));
+  });
+  it('comments off → refused; blocked users can\'t comment', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), 'videos/pub'), { commentsEnabled: false }));
+    await assertFails(addDoc(collection(viewer(), 'videos/pub/comments'), comment('alice', 'hi')));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'videos/pub'), { commentsEnabled: true });
+      await updateDoc(doc(ctx.firestore(), 'users/alice'), { blocked: true });
+    });
+    await assertFails(addDoc(collection(viewer(), 'videos/pub/comments'), comment('alice', 'hi')));
+  });
+  it('comments: author or admin deletes, others cannot', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) =>
+      setDoc(doc(ctx.firestore(), 'videos/pub/comments/c1'), { uid: 'alice', authorName: 'A', text: 'hi', createdAt: new Date() }));
+    await assertFails(deleteDoc(doc(bob(), 'videos/pub/comments/c1')));
+    await assertSucceeds(deleteDoc(doc(claimAdmin(), 'videos/pub/comments/c1')));
+  });
+  it('counters: +1 view/share only; peakViewers is server-only', async () => {
+    const st = (db) => doc(db, 'video_stats/pub');
+    await assertSucceeds(setDoc(st(viewer()), { views: 1 }));
+    await assertSucceeds(updateDoc(st(viewer()), { views: 2, shares: 1 }));
+    await assertFails(updateDoc(st(viewer()), { views: 500 }));
+    await assertFails(updateDoc(st(viewer()), { peakViewers: 99999 }));
+    await assertFails(updateDoc(st(viewer()), { views: 3, hacked: true }));
   });
 });
 

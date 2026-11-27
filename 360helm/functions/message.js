@@ -25,3 +25,23 @@ export function buildLiveMessage(data) {
     },
   };
 }
+
+/** "Starting in 15 minutes" reminder for a scheduled live. */
+export function buildReminderMessage(video) {
+  return buildLiveMessage({
+    title: '⏰ ' + String(video.title ?? '360HELM').slice(0, 100),
+    body: 'Starts in 15 minutes · يبدأ خلال 15 دقيقة',
+    videoId: video.id,
+  });
+}
+
+/** Which scheduled videos need a reminder now (pure, for tests). */
+export function dueForReminder(videos, now, windowMinutes = 15) {
+  const limit = now.getTime() + windowMinutes * 60 * 1000;
+  return videos.filter((v) =>
+    v.isPublished === true &&
+    v.reminderSent !== true &&
+    v.scheduledAt instanceof Date &&
+    v.scheduledAt.getTime() > now.getTime() &&
+    v.scheduledAt.getTime() <= limit);
+}

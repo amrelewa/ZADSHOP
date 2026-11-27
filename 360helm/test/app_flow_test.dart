@@ -71,7 +71,9 @@ void main() {
     expect(dir, TextDirection.rtl);
 
     // Logout (Arabic labels now).
-    await tester.scrollUntilVisible(find.text('تسجيل الخروج'), 100);
+    await tester.scrollUntilVisible(find.text('تسجيل الخروج'), 100, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('تسجيل الخروج'));
+    await tester.pumpFor(const Duration(milliseconds: 300));
     await tester.tap(find.text('تسجيل الخروج'));
     await tester.pumpFor(const Duration(milliseconds: 400));
     await tester.tap(find.text('تسجيل الخروج').last);
