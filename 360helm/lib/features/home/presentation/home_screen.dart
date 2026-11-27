@@ -16,7 +16,7 @@ class HomeScreen extends ConsumerWidget {
     final l = context.l10n;
     final user = ref.watch(authStateProvider).value;
     return Scaffold(
-      appBar: AppBar(title: const HelmLogo(markSize: 30, vertical: false)),
+      appBar: AppBar(title: const HelmLogo(width: 130)),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),

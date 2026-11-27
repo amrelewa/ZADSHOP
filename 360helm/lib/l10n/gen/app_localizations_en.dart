@@ -13,7 +13,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => '360HELM';
 
   @override
-  String get tagline => 'Step inside every moment';
+  String get tagline => 'Experience beyond the frame';
 
   @override
   String get onboarding1Title => 'Look all around';

@@ -99,6 +99,13 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: AppColors.primary,
+          selectedForegroundColor: Colors.black,
+          side: const BorderSide(color: AppColors.outline),
+        ),
+      ),
       dividerTheme: const DividerThemeData(color: AppColors.outline, thickness: 1),
     );
   }

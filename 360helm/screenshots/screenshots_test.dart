@@ -29,6 +29,12 @@ void main() {
   });
 
   Future<void> shot(WidgetTester t, String name) async {
+    // Make sure logo images are decoded before capturing.
+    await t.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
     await t.pump(const Duration(milliseconds: 50));
     await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('out/$name.png'));
   }
@@ -36,7 +42,7 @@ void main() {
   testWidgets('screenshots EN', (t) async {
     final auth = FakeAuthRepository();
     await pumpHelmApp(t, auth: auth);
-    await t.pumpFor(const Duration(milliseconds: 1500));
+    await t.pumpFor(const Duration(milliseconds: 1550));
     await shot(t, '01_splash');
     await t.pumpFor(const Duration(seconds: 1));
     await shot(t, '02_onboarding_1');

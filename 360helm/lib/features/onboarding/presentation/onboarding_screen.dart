@@ -46,7 +46,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
               child: Row(
                 children: [
-                  const HelmLogo(markSize: 34, vertical: false),
+                  const HelmLogo(width: 120),
                   const Spacer(),
                   AnimatedOpacity(
                     opacity: last ? 0 : 1,

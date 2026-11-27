@@ -107,7 +107,7 @@ abstract class AppLocalizations {
   /// No description provided for @tagline.
   ///
   /// In en, this message translates to:
-  /// **'Step inside every moment'**
+  /// **'Experience beyond the frame'**
   String get tagline;
 
   /// No description provided for @onboarding1Title.

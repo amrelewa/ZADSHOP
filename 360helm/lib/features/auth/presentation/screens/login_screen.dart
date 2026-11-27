@@ -47,7 +47,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthErrorListener(
       child: AuthScaffold(
         title: l.welcomeBack,
-        subtitle: l.tagline,
         child: AutofillGroup(
           child: Form(
             key: _form,

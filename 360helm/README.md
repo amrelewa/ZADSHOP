@@ -23,7 +23,11 @@ yet" screen. Follow **[docs/SETUP.md](docs/SETUP.md)**.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): Firestore collections, video-source abstraction, premium plan
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): folder structure, layers, testing, roadmap
 
-## Rebranding
+## Brand
 
-All colours live in `lib/core/theme/app_colors.dart`. The logo is
-`lib/core/widgets/helm_logo.dart`; set `brandLogoAsset` there to use an image file.
+- Colours, taken from the logo: green `#41BA61` ("360") and red `#EE373E` ("HELM"). They are defined in `lib/core/theme/app_colors.dart`.
+- Logo artwork lives in `assets/branding/`. `logo_original.png` is the file as supplied; the others are versions for dark backgrounds, plus the icon and splash sources.
+- After changing `app_icon*.png` or `splash_logo.png`, regenerate the native icons and launch screens:
+  `dart run flutter_launcher_icons && dart run flutter_native_splash:create`
+  The icon tool rewrites one Xcode setting incorrectly. Revert that edit with
+  `git checkout ios/Runner.xcodeproj/project.pbxproj`.

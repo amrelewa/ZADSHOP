@@ -61,6 +61,8 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   mocktail: ^1.0.5
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -73,6 +75,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/branding/
 
   fonts:
     # Bundled so Arabic looks identical on iOS and Android (SIL OFL licence).
@@ -112,3 +117,25 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icons — regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/branding/app_icon.png
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#07090D"
+  adaptive_icon_foreground: assets/branding/app_icon_foreground.png
+  web:
+    generate: true
+    background_color: "#07090D"
+    theme_color: "#07090D"
+
+# Native launch screen — regenerate with: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#07090D"
+  image: assets/branding/splash_logo.png
+  android_12:
+    color: "#07090D"
+    image: assets/branding/app_icon_foreground.png
+  web: true

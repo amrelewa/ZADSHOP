@@ -9,8 +9,8 @@ void main() {
     final auth = FakeAuthRepository();
     await pumpHelmApp(tester, auth: auth);
 
-    // Splash.
-    expect(find.text('Step inside every moment'), findsOneWidget);
+    // Splash (official logo artwork).
+    expect(find.byType(Image), findsNWidgets(2));
     await tester.pumpFor(const Duration(seconds: 2));
 
     // Onboarding: 3 slides.

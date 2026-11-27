@@ -62,7 +62,7 @@ class FirebaseNotConfiguredApp extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: HelmLogo(markSize: 80)),
+                    const Center(child: HelmLogo(width: 240, showTagline: true)),
                     const SizedBox(height: 40),
                     Text(l.firebaseNotConfiguredTitle,
                         textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),

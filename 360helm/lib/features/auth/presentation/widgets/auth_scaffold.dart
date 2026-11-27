@@ -30,7 +30,7 @@ class AuthScaffold extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [AppColors.secondary.withValues(alpha: 0.28), Colors.transparent],
+                  colors: [AppColors.primary.withValues(alpha: 0.16), Colors.transparent],
                 ),
               ),
             ),
@@ -44,7 +44,7 @@ class AuthScaffold extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Center(child: HelmLogo(markSize: 64)),
+                      const Center(child: HelmLogo(width: 210, showTagline: true)),
                       const SizedBox(height: 32),
                       Text(title, style: t.headlineMedium),
                       if (subtitle != null) ...[
