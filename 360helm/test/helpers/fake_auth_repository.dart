@@ -81,7 +81,18 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> updateProfile({String? displayName, String? photoUrl}) async {}
+  Future<void> updateProfile({String? displayName, String? photoUrl, bool removePhoto = false}) async {
+    final u = _user;
+    if (u == null) return;
+    _set(AppUser(
+      uid: u.uid,
+      email: u.email,
+      phoneNumber: u.phoneNumber,
+      displayName: displayName ?? u.displayName,
+      photoUrl: removePhoto ? null : (photoUrl ?? u.photoUrl),
+      providerIds: u.providerIds,
+    ));
+  }
 
   @override
   Future<void> signOut() async => _set(null);

@@ -284,13 +284,17 @@ class FirebaseAuthRepository implements AuthRepository {
   // ---------------------------------------------------------------- profile
 
   @override
-  Future<void> updateProfile({String? displayName, String? photoUrl}) => _guard(() async {
+  Future<void> updateProfile({String? displayName, String? photoUrl, bool removePhoto = false}) => _guard(() async {
         final user = _auth.currentUser;
         if (user == null) return;
         if (displayName != null) await user.updateDisplayName(displayName.trim());
-        if (photoUrl != null) await user.updatePhotoURL(photoUrl);
+        if (removePhoto) {
+          await user.updatePhotoURL(null);
+        } else if (photoUrl != null) {
+          await user.updatePhotoURL(photoUrl);
+        }
         await user.reload();
-        await _profiles.update(user.uid, displayName: displayName?.trim(), photoUrl: photoUrl);
+        await _profiles.update(user.uid, displayName: displayName?.trim(), photoUrl: photoUrl, clearPhoto: removePhoto);
       });
 
   @override

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,8 +10,10 @@ import '../../../core/utils/l10n_ext.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../auth/presentation/auth_providers.dart';
-import '../data/user_profile_repository.dart';
+import '../data/avatar_storage.dart';
 import 'user_avatar.dart';
+
+enum _PhotoAction { camera, gallery, remove }
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -25,7 +27,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final _name = TextEditingController(
     text: ref.read(userProfileProvider).value?.displayName ?? ref.read(authStateProvider).value?.displayName ?? '',
   );
-  File? _picked;
+
+  /// New photo (bytes work on iOS, Android and web).
+  Uint8List? _picked;
+  bool _removed = false;
   bool _saving = false;
 
   @override
@@ -34,9 +39,70 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _pick() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 85);
-    if (x != null) setState(() => _picked = File(x.path));
+  String? get _currentPhoto {
+    if (_removed) return null;
+    final profilePhoto = ref.read(userProfileProvider).value?.photoUrl;
+    return profilePhoto ?? ref.read(authStateProvider).value?.photoUrl;
+  }
+
+  Future<void> _choosePhoto() async {
+    final l = context.l10n;
+    final hasPhoto = _picked != null || (_currentPhoto?.isNotEmpty ?? false);
+    final action = await showModalBottomSheet<_PhotoAction>(
+      context: context,
+      useRootNavigator: true, // above the bottom navigation bar
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(l.changePhoto, style: Theme.of(context).textTheme.titleMedium),
+          ),
+          ListTile(
+            key: const Key('photo_camera'),
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(l.takePhoto),
+            onTap: () => Navigator.pop(sheet, _PhotoAction.camera),
+          ),
+          ListTile(
+            key: const Key('photo_gallery'),
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(l.chooseFromGallery),
+            onTap: () => Navigator.pop(sheet, _PhotoAction.gallery),
+          ),
+          if (hasPhoto)
+            ListTile(
+              key: const Key('photo_remove'),
+              leading: const Icon(Icons.delete_outline_rounded, color: AppColors.live),
+              title: Text(l.removePhoto, style: const TextStyle(color: AppColors.live)),
+              onTap: () => Navigator.pop(sheet, _PhotoAction.remove),
+            ),
+        ]),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == _PhotoAction.remove) {
+      setState(() {
+        _picked = null;
+        _removed = true;
+      });
+      return;
+    }
+    try {
+      final bytes = await ref.read(photoPickerProvider)(
+        action == _PhotoAction.camera ? ImageSource.camera : ImageSource.gallery,
+      );
+      if (bytes != null && mounted) {
+        setState(() {
+          _picked = bytes;
+          _removed = false;
+        });
+      }
+    } catch (_) {
+      // Usually a denied camera/photos permission.
+      if (mounted) context.showSnack(l.cameraUnavailable, error: true);
+    }
   }
 
   Future<void> _save() async {
@@ -45,11 +111,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (user == null) return;
     setState(() => _saving = true);
     try {
+      final storage = ref.read(avatarStorageProvider);
       String? photoUrl;
       if (_picked != null) {
-        photoUrl = await ref.read(userProfileRepositoryProvider).uploadAvatar(user.uid, _picked!);
+        photoUrl = await storage.upload(user.uid, _picked!);
+      } else if (_removed) {
+        await storage.delete(user.uid);
       }
-      await ref.read(authRepositoryProvider).updateProfile(displayName: _name.text, photoUrl: photoUrl);
+      await ref
+          .read(authRepositoryProvider)
+          .updateProfile(displayName: _name.text, photoUrl: photoUrl, removePhoto: _removed && _picked == null);
       if (!mounted) return;
       context.showSnack(context.l10n.profileUpdated);
       context.pop();
@@ -64,7 +135,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final user = ref.watch(authStateProvider).value;
-    final profile = ref.watch(userProfileProvider).value;
+    ref.watch(userProfileProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l.editProfile)),
@@ -75,17 +146,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           children: [
             Center(
               child: GestureDetector(
-                onTap: _pick,
+                key: const Key('avatar_edit'),
+                onTap: _saving ? null : _choosePhoto,
                 child: Stack(
                   children: [
-                    _picked != null
-                        ? CircleAvatar(radius: 52, backgroundImage: FileImage(_picked!))
-                        : UserAvatar(photoUrl: profile?.photoUrl ?? user?.photoUrl, name: _name.text, radius: 50),
+                    if (_picked != null)
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.brandGradient),
+                        child: CircleAvatar(radius: 50, backgroundImage: MemoryImage(_picked!)),
+                      )
+                    else
+                      UserAvatar(photoUrl: _currentPhoto, name: _name.text, radius: 50),
                     const PositionedDirectional(
                       bottom: 0,
                       end: 0,
                       child: CircleAvatar(
-                        radius: 16,
+                        radius: 17,
                         backgroundColor: AppColors.primary,
                         child: Icon(Icons.camera_alt_rounded, size: 18, color: Colors.black),
                       ),
@@ -94,10 +171,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 32),
+            Center(
+              child: TextButton(onPressed: _saving ? null : _choosePhoto, child: Text(l.changePhoto)),
+            ),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(labelText: l.fullName, prefixIcon: const Icon(Icons.person_outline)),
               validator: (v) => Validators.required(v)?.text(l),
             ),
@@ -119,7 +200,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             ],
             const SizedBox(height: 32),
-            GradientButton(label: l.save, loading: _saving, onPressed: _save),
+            GradientButton(key: const Key('profile_save'), label: l.save, loading: _saving, onPressed: _save),
           ],
         ),
       ),

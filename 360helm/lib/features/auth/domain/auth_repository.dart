@@ -49,7 +49,8 @@ abstract interface class AuthRepository {
   /// True for the app owner (admins/{uid}.owner == true).
   Stream<bool> watchIsOwner();
 
-  Future<void> updateProfile({String? displayName, String? photoUrl});
+  /// [removePhoto] clears the profile photo.
+  Future<void> updateProfile({String? displayName, String? photoUrl, bool removePhoto = false});
 
   /// Permanently deletes the signed-in account: re-authenticates (Firebase
   /// requires a recent sign-in), deletes the profile + photo, revokes Sign in

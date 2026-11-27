@@ -907,4 +907,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareThisVideo => 'Share this video';
+
+  @override
+  String get changePhoto => 'Profile photo';
+
+  @override
+  String get takePhoto => 'Take a photo';
+
+  @override
+  String get chooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get removePhoto => 'Remove photo';
+
+  @override
+  String get cameraUnavailable =>
+      'Couldn\'t open the camera. Check the app\'s camera permission in Settings.';
 }

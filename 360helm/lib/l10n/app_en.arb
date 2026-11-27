@@ -477,5 +477,10 @@
   "about": "About",
   "linkCopied": "Link copied. Paste it anywhere to share",
   "copyLink": "Copy link",
-  "shareThisVideo": "Share this video"
+  "shareThisVideo": "Share this video",
+  "changePhoto": "Profile photo",
+  "takePhoto": "Take a photo",
+  "chooseFromGallery": "Choose from gallery",
+  "removePhoto": "Remove photo",
+  "cameraUnavailable": "Couldn't open the camera. Check the app's camera permission in Settings."
 }

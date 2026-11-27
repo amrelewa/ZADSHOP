@@ -18,7 +18,13 @@ class UserAvatar extends StatelessWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: AppColors.surfaceHigh,
-        foregroundImage: photoUrl == null ? null : NetworkImage(photoUrl!),
+        // Broken / expired photo URL → quietly show the initial instead.
+        onForegroundImageError: photoUrl == null || photoUrl!.isEmpty ? null : (_, _) {},
+        foregroundImage: switch (photoUrl) {
+          null || '' => null,
+          final u when u.startsWith('data:') => MemoryImage(UriData.parse(u).contentAsBytes()),
+          final u => NetworkImage(u),
+        },
         child: Text(initial,
             style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
       ),

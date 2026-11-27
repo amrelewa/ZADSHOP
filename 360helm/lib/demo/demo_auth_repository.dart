@@ -92,7 +92,7 @@ class DemoAuthRepository implements AuthRepository {
   Stream<bool> watchIsAdmin() => _user == null ? Stream.value(false) : _directory.watchIsAdmin(_user!.uid);
 
   @override
-  Future<void> updateProfile({String? displayName, String? photoUrl}) async {
+  Future<void> updateProfile({String? displayName, String? photoUrl, bool removePhoto = false}) async {
     final u = _user;
     if (u == null) return;
     await _set(AppUser(
@@ -100,7 +100,7 @@ class DemoAuthRepository implements AuthRepository {
       email: u.email,
       phoneNumber: u.phoneNumber,
       displayName: displayName?.trim() ?? u.displayName,
-      photoUrl: photoUrl ?? u.photoUrl,
+      photoUrl: removePhoto ? null : (photoUrl ?? u.photoUrl),
       providerIds: u.providerIds,
     ));
   }

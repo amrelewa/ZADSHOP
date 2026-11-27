@@ -271,5 +271,10 @@
   "about": "حول",
   "linkCopied": "تم نسخ الرابط. الصقه في أي مكان للمشاركة",
   "copyLink": "نسخ الرابط",
-  "shareThisVideo": "شارك هذا الفيديو"
+  "shareThisVideo": "شارك هذا الفيديو",
+  "changePhoto": "الصورة الشخصية",
+  "takePhoto": "التقط صورة",
+  "chooseFromGallery": "اختر من المعرض",
+  "removePhoto": "إزالة الصورة",
+  "cameraUnavailable": "تعذّر فتح الكاميرا. تأكد من إذن الكاميرا للتطبيق في الإعدادات."
 }

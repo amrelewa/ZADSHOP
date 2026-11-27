@@ -902,4 +902,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get shareThisVideo => 'شارك هذا الفيديو';
+
+  @override
+  String get changePhoto => 'الصورة الشخصية';
+
+  @override
+  String get takePhoto => 'التقط صورة';
+
+  @override
+  String get chooseFromGallery => 'اختر من المعرض';
+
+  @override
+  String get removePhoto => 'إزالة الصورة';
+
+  @override
+  String get cameraUnavailable =>
+      'تعذّر فتح الكاميرا. تأكد من إذن الكاميرا للتطبيق في الإعدادات.';
 }

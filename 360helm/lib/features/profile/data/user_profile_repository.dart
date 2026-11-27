@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,10 +51,11 @@ class UserProfileRepository {
     }
   }
 
-  Future<void> update(String uid, {String? displayName, String? photoUrl, String? locale}) {
+  Future<void> update(String uid, {String? displayName, String? photoUrl, String? locale, bool clearPhoto = false}) {
     return _doc(uid).set({
       'displayName': ?displayName,
-      'photoUrl': ?photoUrl,
+      // '' = removed on purpose (so the next sign-in doesn't restore the Google/Apple photo).
+      if (clearPhoto) 'photoUrl': '' else 'photoUrl': ?photoUrl,
       'locale': ?locale,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
@@ -70,12 +69,5 @@ class UserProfileRepository {
       if (e.code != 'object-not-found') rethrow;
     }
     await _doc(uid).delete();
-  }
-
-  /// Uploads to `users/{uid}/avatar.jpg` and returns the download URL.
-  Future<String> uploadAvatar(String uid, File file) async {
-    final ref = _storage.ref('users/$uid/avatar.jpg');
-    await ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
-    return ref.getDownloadURL();
   }
 }

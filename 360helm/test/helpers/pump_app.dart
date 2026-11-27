@@ -16,6 +16,7 @@ import 'package:helm360/features/live/presentation/push_binder.dart';
 import 'package:helm360/features/player/data/motion_tracker.dart';
 import 'package:helm360/features/player/domain/player_view_controller.dart';
 import 'package:helm360/features/player/presentation/player_surface.dart';
+import 'package:helm360/features/profile/data/avatar_storage.dart';
 import 'package:helm360/features/profile/domain/user_profile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,6 +80,7 @@ Future<void> pumpHelmApp(
   MotionTracker? motion,
   bool realPlayer = false,
   bool blocked = false,
+  PhotoPicker? photoPicker,
 }) async {
   final store = catalog ?? DemoCatalog();
   // Phone-sized screen (iPhone 14: 390x844 logical px).
@@ -102,6 +104,8 @@ Future<void> pumpHelmApp(
         adminRepositoryProvider.overrideWithValue(store),
         usersRepositoryProvider.overrideWithValue(store),
         engagementRepositoryProvider.overrideWithValue(store),
+        avatarStorageProvider.overrideWithValue(store),
+        if (photoPicker != null) photoPickerProvider.overrideWithValue(photoPicker),
         presenceRepositoryProvider.overrideWithValue(store),
         pushNotificationsProvider.overrideWithValue(NoopPushNotifications()),
         playerSurfaceBuilderProvider.overrideWithValue(realPlayer ? defaultPlayerSurface : fakeSurface),

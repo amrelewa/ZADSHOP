@@ -12,11 +12,13 @@ import '../features/catalog/domain/person.dart';
 import '../features/catalog/domain/video.dart';
 import '../features/catalog/domain/video_source.dart';
 import '../features/engagement/domain/engagement.dart';
+import '../features/profile/data/avatar_storage.dart';
 import '../features/profile/domain/user_profile.dart';
 
 /// In-memory catalog + admin + presence for the web preview and tests.
 /// Every change is visible immediately to every screen, like Firestore.
-class DemoCatalog implements CatalogRepository, AdminRepository, PresenceRepository, UsersRepository, EngagementRepository {
+class DemoCatalog
+    implements CatalogRepository, AdminRepository, PresenceRepository, UsersRepository, EngagementRepository, AvatarStorage {
   /// [liveChat]: fake viewers keep chatting on the live video (web preview).
   DemoCatalog({bool seed = true, this.liveChat = false}) {
     if (seed) _seed();
@@ -380,6 +382,13 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
 
   @override
   Future<Map<String, VideoStats>> statsFor(List<String> videoIds) async => {for (final id in videoIds) id: _statsOf(id)};
+
+  // ------------------------------------------------------------ avatars
+  @override
+  Future<String> upload(String uid, Uint8List jpegBytes) async => 'data:image/jpeg;base64,${base64Encode(jpegBytes)}';
+
+  @override
+  Future<void> delete(String uid) async {}
 
   // ------------------------------------------------------------ seed data
   void _seed() {
