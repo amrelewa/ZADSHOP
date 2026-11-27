@@ -12,8 +12,10 @@ void main() {
     c = ProviderContainer(overrides: [catalogRepositoryProvider.overrideWithValue(store)]);
     c.listen(publishedVideosProvider, (_, _) {});
     c.listen(categoriesProvider, (_, _) {});
+    c.listen(peopleProvider, (_, _) {});
     await c.read(publishedVideosProvider.future);
     await c.read(categoriesProvider.future);
+    await c.read(peopleProvider.future);
   });
   tearDown(() => c.dispose());
 
@@ -41,12 +43,37 @@ void main() {
     expect(c.read(videoByIdProvider('car2')), isNull);
   });
 
+  group('people', () {
+    test('videos of a person + people of a video', () {
+      expect(c.read(videosByPersonProvider('p_riders')).map((v) => v.id).toSet(), {'car1', 'car2'});
+      expect(c.read(peopleOfVideoProvider('live1')).map((p) => p.name), ['Nova Band', 'Layla']);
+    });
+    test('home row lists people who appear in published videos, most videos first', () {
+      final ids = c.read(featuredPeopleProvider).map((p) => p.id).toList();
+      expect(ids.first, isIn(['p_nova', 'p_layla', 'p_riders']));
+      expect(ids, containsAll(['p_build']));
+    });
+    test('deleting a person removes them from every video', () async {
+      await store.deletePerson('p_layla');
+      await Future<void>.delayed(Duration.zero);
+      expect(c.read(videoByIdProvider('live1'))!.peopleIds, ['p_nova']);
+      expect(c.read(personByIdProvider('p_layla')), isNull);
+    });
+  });
+
   group('search', () {
     List<String> q(String s) => searchVideos(
           c.read(publishedVideosProvider).value!,
           c.read(categoriesProvider).value!,
           s,
+          people: c.read(peopleProvider).value!,
         ).map((v) => v.id).toList();
+
+    test('finds videos by artist / company name (English and Arabic)', () {
+      expect(q('layla').toSet(), {'live1', 'c2'});
+      expect(q('ليلى').toSet(), {'live1', 'c2'});
+      expect(q('riders').toSet(), {'car1', 'car2'});
+    });
 
     test('english, case-insensitive, all words', () {
       expect(q('DESERT sunset'), ['car1']);

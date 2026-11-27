@@ -15,6 +15,8 @@ import '../../catalog/presentation/widgets/video_thumb.dart';
 import 'admin_providers.dart';
 import 'admin_widgets.dart';
 import 'category_form_screen.dart';
+import 'people_admin.dart';
+import 'person_form_screen.dart';
 import 'users_tab.dart';
 import 'video_form_screen.dart';
 
@@ -29,7 +31,7 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 4, vsync: this)
+  late final TabController _tabs = TabController(length: 5, vsync: this)
     ..addListener(() => setState(() {}));
 
   @override
@@ -65,6 +67,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
         icon: const Icon(Icons.add_rounded),
         label: Text(l.addCategory),
       ),
+      3 => FloatingActionButton.extended(
+          key: const Key('add_person'),
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.black,
+          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PersonFormScreen())),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(l.newPerson),
+        ),
       _ => null,
     };
     return Scaffold(
@@ -83,6 +93,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
             ),
             Tab(text: l.categories, icon: const Icon(Icons.category_outlined)),
             Tab(text: l.liveControl, icon: const Icon(Icons.sensors_rounded)),
+            Tab(text: l.peopleTab, icon: const Icon(Icons.mic_external_on_outlined)),
             Tab(text: l.users, icon: const Icon(Icons.group_outlined)),
           ],
         ),
@@ -90,7 +101,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
       floatingActionButton: fab,
       body: TabBarView(
         controller: _tabs,
-        children: const [_ContentTab(), _CategoriesTab(), _LiveTab(), UsersTab()],
+        children: const [_ContentTab(), _CategoriesTab(), _LiveTab(), PeopleTab(), UsersTab()],
       ),
     );
   }

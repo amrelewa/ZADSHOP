@@ -347,5 +347,47 @@
       }
     }
   },
-  "confirm": "Confirm"
+  "confirm": "Confirm",
+  "featuringWith": "With {names}",
+  "@featuringWith": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "featuringOptional": "Featuring (optional)",
+  "featuringHint": "Artists, bands, people or companies in this video",
+  "addPeople": "Add",
+  "newPerson": "New person or brand",
+  "editPerson": "Edit person or brand",
+  "peopleTab": "People & brands",
+  "personName": "Name",
+  "personNameAr": "Name in Arabic (optional)",
+  "personType": "Type",
+  "typeArtist": "Artist",
+  "typeBand": "Band",
+  "typePerson": "Person",
+  "typeCompany": "Company",
+  "photo": "Photo",
+  "noPeopleYet": "No people or brands yet",
+  "videosCount": "{count} videos",
+  "@videosCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "artistsAndBrands": "Artists & brands",
+  "selectPeople": "Who's in this video?",
+  "done": "Done",
+  "deletePersonConfirm": "Delete \"{name}\"? They'll be removed from all videos.",
+  "@deletePersonConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

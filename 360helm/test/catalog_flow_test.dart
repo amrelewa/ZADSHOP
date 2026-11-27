@@ -33,6 +33,23 @@ void main() {
     expect(find.text('The road behind'), findsOneWidget);
   });
 
+  testWidgets('people: home row → person page with their videos; player shows "With …"', (t) async {
+    await signedIn(t);
+    await t.scrollUntilVisible(find.text('Artists & brands'), 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.byKey(const Key('person_p_riders')));
+    await t.pumpFor(const Duration(milliseconds: 300));
+    await t.tap(find.byKey(const Key('person_p_riders')));
+    await t.pumpFor(const Duration(milliseconds: 700));
+    expect(find.text('Desert Riders'), findsWidgets); // header + under each video
+    expect(find.text('Company · 2 videos'), findsOneWidget);
+    expect(find.text('Desert road at sunset'), findsOneWidget);
+    expect(find.text('The road behind'), findsNothing); // not featuring them
+
+    await t.tap(find.text('Desert road at sunset'));
+    await t.pumpFor(const Duration(milliseconds: 800));
+    expect(find.text('With Desert Riders'), findsOneWidget);
+  });
+
   testWidgets('search finds Arabic and English titles', (t) async {
     await signedIn(t);
     await t.tap(find.text('Search').last);

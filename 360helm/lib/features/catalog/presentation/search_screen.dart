@@ -30,6 +30,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ref.watch(publishedVideosProvider).value ?? const [],
       ref.watch(categoriesProvider).value ?? const [],
       q,
+      people: ref.watch(peopleProvider).value ?? const [],
     );
 
     return Scaffold(

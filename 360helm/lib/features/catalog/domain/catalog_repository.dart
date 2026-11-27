@@ -1,4 +1,5 @@
 import 'category.dart';
+import 'person.dart';
 import 'video.dart';
 
 /// Read side for viewers. The catalog is small (one publisher), so the app
@@ -10,6 +11,9 @@ abstract interface class CatalogRepository {
 
   /// Every published video (recorded, live now, replays, upcoming).
   Stream<List<Video>> watchPublishedVideos();
+
+  /// Artists, bands, people and companies (alphabetical).
+  Stream<List<Person>> watchPeople();
 }
 
 /// Live presence: who is watching right now.

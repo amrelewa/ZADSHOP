@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/category.dart';
+import '../domain/person.dart';
 import '../domain/video.dart';
 import '../domain/video_source.dart';
 
@@ -61,8 +62,28 @@ Video? videoFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     publishedAt: _date(d['publishedAt']),
     createdAt: _date(d['createdAt']),
     access: _enum(VideoAccess.values, d['access'], VideoAccess.free),
+    peopleIds: (d['peopleIds'] as List?)?.whereType<String>().toList() ?? const [],
   );
 }
+
+Person personFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+  final d = doc.data() ?? const {};
+  return Person(
+    id: doc.id,
+    name: d['name'] as String? ?? '',
+    nameAr: d['nameAr'] as String?,
+    type: _enum(PersonType.values, d['type'], PersonType.artist),
+    photoUrl: d['photoUrl'] as String?,
+  );
+}
+
+Map<String, dynamic> personToMap(Person p) => {
+      'name': p.name.trim(),
+      'nameAr': p.nameAr?.trim(),
+      'type': p.type.name,
+      'photoUrl': p.photoUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
 
 /// Lowercased words of both titles, kept for future server-side search.
 List<String> searchKeywords(Video v) => {
@@ -89,6 +110,7 @@ Map<String, dynamic> videoToMap(Video v) => {
       'endedAt': _ts(v.endedAt),
       'publishedAt': _ts(v.publishedAt),
       'access': v.access.name,
+      'peopleIds': v.peopleIds,
       'searchKeywords': searchKeywords(v),
       'updatedAt': FieldValue.serverTimestamp(),
     };

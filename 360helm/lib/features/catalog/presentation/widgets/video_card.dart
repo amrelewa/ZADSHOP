@@ -1,22 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/video.dart';
+import '../catalog_providers.dart';
 import 'badges.dart';
 import 'video_thumb.dart';
 
 /// 16:9 thumbnail card with status badge, 360 tag, duration and title.
-class VideoCard extends StatelessWidget {
+class VideoCard extends ConsumerWidget {
   const VideoCard({super.key, required this.video, this.width});
 
   final Video video;
   final double? width;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final lang = Localizations.localeOf(context).languageCode;
+    final people = [for (final id in video.peopleIds) ?ref.watch(personByIdProvider(id))];
     return SizedBox(
       width: width,
       child: InkWell(
@@ -63,10 +66,18 @@ class VideoCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               video.localizedTitle(lang),
-              maxLines: 2,
+              // One line when the people line is shown, so every card keeps the same height.
+              maxLines: people.isEmpty ? 2 : 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.3),
             ),
+            if (people.isNotEmpty)
+              Text(
+                people.map((p) => p.localizedName(lang)).join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              ),
           ],
         ),
       ),

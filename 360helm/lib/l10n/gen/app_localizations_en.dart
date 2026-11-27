@@ -714,4 +714,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirm => 'Confirm';
+
+  @override
+  String featuringWith(String names) {
+    return 'With $names';
+  }
+
+  @override
+  String get featuringOptional => 'Featuring (optional)';
+
+  @override
+  String get featuringHint =>
+      'Artists, bands, people or companies in this video';
+
+  @override
+  String get addPeople => 'Add';
+
+  @override
+  String get newPerson => 'New person or brand';
+
+  @override
+  String get editPerson => 'Edit person or brand';
+
+  @override
+  String get peopleTab => 'People & brands';
+
+  @override
+  String get personName => 'Name';
+
+  @override
+  String get personNameAr => 'Name in Arabic (optional)';
+
+  @override
+  String get personType => 'Type';
+
+  @override
+  String get typeArtist => 'Artist';
+
+  @override
+  String get typeBand => 'Band';
+
+  @override
+  String get typePerson => 'Person';
+
+  @override
+  String get typeCompany => 'Company';
+
+  @override
+  String get photo => 'Photo';
+
+  @override
+  String get noPeopleYet => 'No people or brands yet';
+
+  @override
+  String videosCount(int count) {
+    return '$count videos';
+  }
+
+  @override
+  String get artistsAndBrands => 'Artists & brands';
+
+  @override
+  String get selectPeople => 'Who\'s in this video?';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String deletePersonConfirm(String name) {
+    return 'Delete \"$name\"? They\'ll be removed from all videos.';
+  }
 }

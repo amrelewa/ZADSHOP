@@ -8,6 +8,7 @@ Indexes: [`firebase/firestore.indexes.json`](../firebase/firestore.indexes.json)
 users/{uid}                 viewer profile                       (owner r/w, admin r)
 admins/{uid}                roles: {owner?, grantedBy, grantedAt} (self/admin r; admin create/delete, owner protected)
 categories/{categoryId}     Concerts, Cars, Work, Travel…        (signed-in r, admin w)
+people/{personId}           artists, bands, people, companies    (signed-in r, admin w)
 videos/{videoId}            recorded videos + lives + replays    (signed-in r if published, admin w)
 videos/{id}/viewers/{uid}   live presence heartbeat              (signed-in r, owner w)
 app_config/{docId}          reserved for future settings         (signed-in r, admin w)
@@ -63,8 +64,19 @@ in its category.
 | viewerCount | number | live only; updated by backend (phase 5) |
 | scheduledAt, startedAt, endedAt | timestamp? | lives |
 | publishedAt, createdAt, updatedAt | timestamp | |
+| peopleIds | string[] | optional, → `people/{id}` (who's in the video) |
 | searchKeywords | string[] | lowercase words of title/titleAr for simple search |
 | access | string | `free` (default) \| `premium` — **not enforced yet** (RevenueCat later) |
+
+### `people/{personId}` (optional "featuring")
+
+| field | type | notes |
+|---|---|---|
+| name, nameAr | string | `nameAr` optional |
+| type | string | `artist` \| `band` \| `person` \| `company` |
+| photoUrl | string? | Storage `people/…` |
+
+Deleting a person also removes their id from every video (one batch).
 
 ### `source` — swap YouTube for your own server without touching the UI
 

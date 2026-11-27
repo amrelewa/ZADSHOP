@@ -11,6 +11,7 @@ import '../../catalog/domain/video.dart';
 import '../../catalog/domain/video_source.dart';
 import 'admin_providers.dart';
 import 'admin_widgets.dart';
+import 'people_admin.dart';
 
 enum _SourceKind { youtube, stream }
 
@@ -42,6 +43,7 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
   late StereoMode _stereo = _v?.stereo ?? StereoMode.mono;
   late bool _featured = _v?.isFeatured ?? false;
   late bool _published = _v?.isPublished ?? true;
+  late List<String> _people = [...?_v?.peopleIds];
   Uint8List? _thumb;
   bool _saving = false;
 
@@ -92,6 +94,7 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
         isFeatured: _featured,
         isPublished: _published,
         thumbnailUrl: thumbUrl,
+        peopleIds: _people,
       ));
       if (!mounted) return;
       context.showSnack(context.l10n.saved);
@@ -167,6 +170,8 @@ class _VideoFormScreenState extends ConsumerState<VideoFormScreen> {
               onChanged: (v) => setState(() => _categoryId = v),
               validator: (v) => v == null ? (categories.isEmpty ? l.noCategoriesYet : l.errorRequired) : null,
             ),
+            const SizedBox(height: 22),
+            PeoplePicker(selected: _people, onChanged: (v) => setState(() => _people = v)),
             const SizedBox(height: 22),
             Text(l.sourceLabel, style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 8),

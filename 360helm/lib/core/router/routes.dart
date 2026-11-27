@@ -18,6 +18,7 @@ abstract final class Routes {
 
   static String category(String id) => '/category/$id';
   static String watch(String id) => '/watch/$id';
+  static String person(String id) => '/person/$id';
 
   /// Screens a signed-out user is allowed to see.
   static const publicRoutes = {login, signUp, forgotPassword, phone};

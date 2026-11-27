@@ -1387,6 +1387,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirm'**
   String get confirm;
+
+  /// No description provided for @featuringWith.
+  ///
+  /// In en, this message translates to:
+  /// **'With {names}'**
+  String featuringWith(String names);
+
+  /// No description provided for @featuringOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Featuring (optional)'**
+  String get featuringOptional;
+
+  /// No description provided for @featuringHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists, bands, people or companies in this video'**
+  String get featuringHint;
+
+  /// No description provided for @addPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addPeople;
+
+  /// No description provided for @newPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'New person or brand'**
+  String get newPerson;
+
+  /// No description provided for @editPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit person or brand'**
+  String get editPerson;
+
+  /// No description provided for @peopleTab.
+  ///
+  /// In en, this message translates to:
+  /// **'People & brands'**
+  String get peopleTab;
+
+  /// No description provided for @personName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get personName;
+
+  /// No description provided for @personNameAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Name in Arabic (optional)'**
+  String get personNameAr;
+
+  /// No description provided for @personType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get personType;
+
+  /// No description provided for @typeArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get typeArtist;
+
+  /// No description provided for @typeBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Band'**
+  String get typeBand;
+
+  /// No description provided for @typePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get typePerson;
+
+  /// No description provided for @typeCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get typeCompany;
+
+  /// No description provided for @photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get photo;
+
+  /// No description provided for @noPeopleYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No people or brands yet'**
+  String get noPeopleYet;
+
+  /// No description provided for @videosCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} videos'**
+  String videosCount(int count);
+
+  /// No description provided for @artistsAndBrands.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists & brands'**
+  String get artistsAndBrands;
+
+  /// No description provided for @selectPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Who\'s in this video?'**
+  String get selectPeople;
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @deletePersonConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"? They\'ll be removed from all videos.'**
+  String deletePersonConfirm(String name);
 }
 
 class _AppLocalizationsDelegate

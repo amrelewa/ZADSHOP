@@ -82,6 +82,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Artists, bands, people and companies featured in videos (optional).
+    match /people/{personId} {
+      allow read: if canView();
+      allow write: if isAdmin();
+    }
+
     match /videos/{videoId} {
       // Viewers only see published items. Queries must therefore filter on
       // `isPublished == true` (the app does), otherwise they're rejected.

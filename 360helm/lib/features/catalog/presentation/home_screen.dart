@@ -12,6 +12,7 @@ import 'widgets/async_states.dart';
 import 'widgets/category_row.dart';
 import 'widgets/featured_carousel.dart';
 import 'widgets/live_now_banner.dart';
+import 'widgets/person_widgets.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -73,7 +74,10 @@ class HomeScreen extends ConsumerWidget {
               ),
               FeaturedCarousel(videos: featured),
             ],
-            ...rows,
+            ...rows.take(1),
+            if (ref.watch(featuredPeopleProvider).isNotEmpty)
+              PeopleRow(title: l.artistsAndBrands, people: ref.watch(featuredPeopleProvider)),
+            ...rows.skip(1),
             const SizedBox(height: 32),
           ],
         );

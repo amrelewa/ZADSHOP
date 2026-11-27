@@ -8,6 +8,7 @@ import '../features/admin/domain/managed_user.dart';
 import '../features/admin/domain/users_repository.dart';
 import '../features/catalog/domain/catalog_repository.dart';
 import '../features/catalog/domain/category.dart';
+import '../features/catalog/domain/person.dart';
 import '../features/catalog/domain/video.dart';
 import '../features/catalog/domain/video_source.dart';
 import '../features/profile/domain/user_profile.dart';
@@ -20,6 +21,8 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
   }
 
   final _categories = <Category>[];
+  final _people = <Person>[];
+  final _people$ = StreamController<List<Person>>.broadcast();
   final _videos = <Video>[];
   final _cats$ = StreamController<List<Category>>.broadcast();
   final _vids$ = StreamController<List<Video>>.broadcast();
@@ -56,9 +59,39 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
         _vids$.stream.map((l) => l.where((v) => v.isPublished).toList()),
       );
 
+  List<Person> _sortedPeople() => [..._people]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  @override
+  Stream<List<Person>> watchPeople() => _watch(_sortedPeople, _people$.stream);
+
   // ------------------------------------------------------------ admin
   @override
   Stream<List<Category>> watchAllCategories() => watchCategories();
+
+  @override
+  Future<String> savePerson(Person p) async {
+    if (p.id.isEmpty) {
+      final created = p.copyWith(id: _id());
+      _people.add(created);
+      _people$.add(_sortedPeople());
+      return created.id;
+    }
+    _people[_people.indexWhere((e) => e.id == p.id)] = p;
+    _people$.add(_sortedPeople());
+    return p.id;
+  }
+
+  @override
+  Future<void> deletePerson(String id) async {
+    _people.removeWhere((p) => p.id == id);
+    for (var i = 0; i < _videos.length; i++) {
+      if (_videos[i].peopleIds.contains(id)) {
+        _videos[i] = _videos[i].copyWith(peopleIds: _videos[i].peopleIds.where((x) => x != id).toList());
+      }
+    }
+    _people$.add(_sortedPeople());
+    _emit();
+  }
 
   @override
   Stream<List<Video>> watchAllVideos() => _watch(_sortedVideos, _vids$.stream);
@@ -268,12 +301,19 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
       Category(id: 'work', nameEn: 'Work', nameAr: 'العمل', icon: 'construction', order: 3),
     ];
     _categories.addAll(cats);
+    _people.addAll(const [
+      Person(id: 'p_nova', name: 'Nova Band', nameAr: 'فرقة نوفا', type: PersonType.band),
+      Person(id: 'p_layla', name: 'Layla', nameAr: 'ليلى', type: PersonType.artist),
+      Person(id: 'p_riders', name: 'Desert Riders', nameAr: 'دزرت رايدرز', type: PersonType.company),
+      Person(id: 'p_build', name: 'Helm Build Co.', nameAr: 'هيلم للإنشاءات', type: PersonType.company),
+    ]);
     Video v(String id, String cat, String pano, String thumb, String en, String ar, String desc, String descAr,
             {VideoType type = VideoType.recorded,
             VideoStatus status = VideoStatus.ready,
             bool featured = false,
             int? dur,
-            int daysAgo = 1}) =>
+            int daysAgo = 1,
+            List<String> people = const []}) =>
         Video(
           id: id,
           title: en,
@@ -290,22 +330,25 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
           durationSec: dur,
           startedAt: type == VideoType.live ? now.subtract(Duration(days: daysAgo)) : null,
           publishedAt: now.subtract(Duration(days: daysAgo, minutes: 0)),
+          peopleIds: people,
         );
     _videos.addAll([
       v('live1', 'concerts', 'stage', 'stage_front', 'Front row: Summer Night Live', 'الصف الأول: حفلة ليلة صيف',
           'Stand in front of the stage — look up at the lights, turn around to see the crowd.',
           'قف أمام المسرح — انظر للأضواء، والتفت لترى الجمهور.',
-          type: VideoType.live, status: VideoStatus.live, daysAgo: 0),
+          type: VideoType.live, status: VideoStatus.live, daysAgo: 0, people: ['p_nova', 'p_layla']),
       v('c2', 'concerts', 'stage', 'stage_lights', 'Light show from the stage', 'عرض الأضواء من المسرح',
           'The beams, the screen and the sound — from the artist\'s point of view.', 'الأضواء والشاشة والصوت — من زاوية الفنان.',
-          featured: true, dur: 412, daysAgo: 2),
+          featured: true, dur: 412, daysAgo: 2, people: ['p_layla']),
       v('c3', 'concerts', 'stage', 'stage_crowd', 'Inside the crowd (replay)', 'وسط الجمهور (إعادة)',
           'Last week\'s live, now as a replay.', 'بث الأسبوع الماضي، متاح الآن كإعادة.',
-          type: VideoType.live, status: VideoStatus.ended, dur: 3720, daysAgo: 7),
+          type: VideoType.live, status: VideoStatus.ended, dur: 3720, daysAgo: 7, people: ['p_nova']),
       v('car1', 'cars', 'desert', 'desert_road', 'Desert road at sunset', 'طريق الصحراء وقت الغروب',
-          'Ride along on an empty desert highway.', 'رافقنا على طريق صحراوي خالٍ.', featured: true, dur: 540, daysAgo: 1),
+          'Ride along on an empty desert highway.', 'رافقنا على طريق صحراوي خالٍ.', featured: true, dur: 540, daysAgo: 1,
+          people: ['p_riders']),
       v('car2', 'cars', 'desert', 'desert_sun', 'Chasing the sun', 'في مطاردة الشمس',
-          'Golden hour, 360° around the car.', 'الساعة الذهبية بزاوية 360° حول السيارة.', dur: 300, daysAgo: 4),
+          'Golden hour, 360° around the car.', 'الساعة الذهبية بزاوية 360° حول السيارة.', dur: 300, daysAgo: 4,
+          people: ['p_riders']),
       v('car3', 'cars', 'desert', 'desert_back', 'The road behind', 'الطريق من الخلف',
           'Look back at the miles you\'ve driven.', 'انظر خلفك للطريق الذي قطعته.', dur: 245, daysAgo: 9),
       v('t1', 'travel', 'harbor', 'harbor_boats', 'Harbor sailing day', 'يوم إبحار في الميناء',
@@ -313,7 +356,8 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
       v('t2', 'travel', 'harbor', 'harbor_sky', 'Clouds over the bay', 'غيوم فوق الخليج',
           'Lie back and watch the sky.', 'استرخِ وتأمّل السماء.', dur: 190, daysAgo: 6),
       v('w1', 'work', 'site', 'site_crane', 'On top of the crane', 'فوق الرافعة',
-          'A 360° tour of a construction site.', 'جولة 360° في موقع إنشاء.', dur: 420, daysAgo: 5),
+          'A 360° tour of a construction site.', 'جولة 360° في موقع إنشاء.', dur: 420, daysAgo: 5,
+          people: ['p_build']),
       v('w2', 'work', 'site', 'site_city', 'City skyline from the site', 'أفق المدينة من الموقع',
           'Where the project meets the city.', 'حيث يلتقي المشروع بالمدينة.', dur: 260, daysAgo: 8),
     ]);

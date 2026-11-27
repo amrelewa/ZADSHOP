@@ -218,6 +218,7 @@ class _PlayerState extends ConsumerState<_Player> {
     final viewers = _v.isLiveNow ? ref.watch(viewerCountProvider(_v.id)).value : null;
     final surface = ref.watch(playerSurfaceBuilderProvider)(_v, _c);
     final canPause = _v.source is! PanoramaImageSource;
+    final people = ref.watch(peopleOfVideoProvider(_v.id));
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -333,10 +334,23 @@ class _PlayerState extends ConsumerState<_Player> {
                             icon: const Icon(Icons.close_rounded, color: Colors.white),
                           ),
                           Expanded(
-                            child: Text(_v.localizedTitle(lang),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              Text(_v.localizedTitle(lang),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                              if (people.isNotEmpty)
+                                GestureDetector(
+                                  key: const Key('player_people'),
+                                  onTap: () => context.push(Routes.person(people.first.id)),
+                                  child: Text(
+                                    l.featuringWith(people.map((p) => p.localizedName(lang)).join(' · ')),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                                  ),
+                                ),
+                            ]),
                           ),
                           if (_v.isLiveNow) ...[
                             const SizedBox(width: 8),

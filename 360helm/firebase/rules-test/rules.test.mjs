@@ -147,6 +147,11 @@ describe('content', () => {
       await assertSucceeds(setDoc(doc(ctx(), 'notifications/n1'), { title: 'Live!' }));
     });
   }
+  it('people: viewers read, only admins write', async () => {
+    await assertSucceeds(getDocs(collection(viewer(), 'people')));
+    await assertFails(setDoc(doc(viewer(), 'people/x'), { name: 'X' }));
+    await assertSucceeds(setDoc(doc(claimAdmin(), 'people/x'), { name: 'X', type: 'band' }));
+  });
   it('viewers cannot send notifications', async () => {
     await assertFails(setDoc(doc(viewer(), 'notifications/n1'), { title: 'spam' }));
   });

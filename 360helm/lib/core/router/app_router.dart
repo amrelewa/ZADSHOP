@@ -11,6 +11,7 @@ import '../../features/auth/presentation/screens/phone_auth_screen.dart';
 import '../../features/auth/presentation/screens/sign_up_screen.dart';
 import '../../features/catalog/presentation/category_screen.dart';
 import '../../features/catalog/presentation/home_screen.dart';
+import '../../features/catalog/presentation/person_screen.dart';
 import '../../features/catalog/presentation/search_screen.dart';
 import '../../features/home/presentation/home_shell.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
@@ -90,6 +91,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/category/:id',
         builder: (_, s) => CategoryScreen(categoryId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/person/:id',
+        builder: (_, s) => PersonScreen(personId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/watch/:id',

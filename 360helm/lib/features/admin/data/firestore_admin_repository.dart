@@ -5,6 +5,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 
 import '../../catalog/data/catalog_mappers.dart';
 import '../../catalog/domain/category.dart';
+import '../../catalog/domain/person.dart';
 import '../../catalog/domain/video.dart';
 import '../domain/admin_repository.dart';
 
@@ -84,6 +85,28 @@ class FirestoreAdminRepository implements AdminRepository {
         'status': VideoStatus.ended.name,
         'endedAt': FieldValue.serverTimestamp(),
       });
+
+  @override
+  Future<String> savePerson(Person p) async {
+    final people = _db.collection('people');
+    if (p.id.isEmpty) {
+      final ref = await people.add({...personToMap(p), 'createdAt': FieldValue.serverTimestamp()});
+      return ref.id;
+    }
+    await people.doc(p.id).set(personToMap(p), SetOptions(merge: true));
+    return p.id;
+  }
+
+  @override
+  Future<void> deletePerson(String id) async {
+    final batch = _db.batch();
+    final linked = await _videos.where('peopleIds', arrayContains: id).get();
+    for (final v in linked.docs) {
+      batch.update(v.reference, {'peopleIds': FieldValue.arrayRemove([id])});
+    }
+    batch.delete(_db.collection('people').doc(id));
+    await batch.commit();
+  }
 
   @override
   Future<String> uploadImage({required String folder, required String fileName, required Uint8List bytes}) async {

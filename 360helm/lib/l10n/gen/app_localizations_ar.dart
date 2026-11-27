@@ -710,4 +710,73 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get confirm => 'تأكيد';
+
+  @override
+  String featuringWith(String names) {
+    return 'مع $names';
+  }
+
+  @override
+  String get featuringOptional => 'المشاركون (اختياري)';
+
+  @override
+  String get featuringHint => 'فنانون أو فرق أو أشخاص أو شركات في هذا الفيديو';
+
+  @override
+  String get addPeople => 'إضافة';
+
+  @override
+  String get newPerson => 'شخص أو جهة جديدة';
+
+  @override
+  String get editPerson => 'تعديل الشخص أو الجهة';
+
+  @override
+  String get peopleTab => 'أشخاص وجهات';
+
+  @override
+  String get personName => 'الاسم';
+
+  @override
+  String get personNameAr => 'الاسم بالعربي (اختياري)';
+
+  @override
+  String get personType => 'النوع';
+
+  @override
+  String get typeArtist => 'فنان';
+
+  @override
+  String get typeBand => 'فرقة';
+
+  @override
+  String get typePerson => 'شخص';
+
+  @override
+  String get typeCompany => 'شركة';
+
+  @override
+  String get photo => 'الصورة';
+
+  @override
+  String get noPeopleYet => 'لا يوجد أشخاص أو جهات بعد';
+
+  @override
+  String videosCount(int count) {
+    return '$count فيديو';
+  }
+
+  @override
+  String get artistsAndBrands => 'فنانون وجهات';
+
+  @override
+  String get selectPeople => 'من يظهر في هذا الفيديو؟';
+
+  @override
+  String get done => 'تم';
+
+  @override
+  String deletePersonConfirm(String name) {
+    return 'حذف \"$name\"؟ سيتم إزالته من كل الفيديوهات.';
+  }
 }

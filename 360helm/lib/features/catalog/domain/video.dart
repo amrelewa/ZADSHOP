@@ -33,6 +33,7 @@ class Video {
     this.publishedAt,
     this.createdAt,
     this.access = VideoAccess.free,
+    this.peopleIds = const [],
   });
 
   final String id;
@@ -57,6 +58,9 @@ class Video {
 
   /// Reserved for RevenueCat (not enforced yet).
   final VideoAccess access;
+
+  /// Optional: artists / bands / people / companies in this video.
+  final List<String> peopleIds;
 
   bool get isLiveNow => type == VideoType.live && status == VideoStatus.live;
   bool get isReplay => type == VideoType.live && status == VideoStatus.ended;
@@ -96,6 +100,7 @@ class Video {
     DateTime? publishedAt,
     DateTime? createdAt,
     VideoAccess? access,
+    List<String>? peopleIds,
   }) =>
       Video(
         id: id ?? this.id,
@@ -118,5 +123,6 @@ class Video {
         publishedAt: publishedAt ?? this.publishedAt,
         createdAt: createdAt ?? this.createdAt,
         access: access ?? this.access,
+        peopleIds: peopleIds ?? this.peopleIds,
       );
 }

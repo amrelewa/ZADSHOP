@@ -55,6 +55,21 @@ void main() {
     await t.pumpFor(const Duration(milliseconds: 400));
     await t.tap(find.text('Football').last);
     await t.pumpFor(const Duration(milliseconds: 400));
+    // Optional "featuring": create a new artist right from the video form.
+    await t.ensureVisible(find.byKey(const Key('add_people')));
+    await t.pumpFor(const Duration(milliseconds: 300));
+    await t.tap(find.byKey(const Key('add_people')));
+    await t.pumpFor(const Duration(milliseconds: 600));
+    await t.tap(find.byKey(const Key('people_new')));
+    await t.pumpFor(const Duration(milliseconds: 600));
+    await t.tap(find.byKey(const Key('ptype_band')));
+    await t.enterText(find.byKey(const Key('person_name')), 'The Derby Band');
+    await t.tap(find.byKey(const Key('person_save')));
+    await t.pumpFor(const Duration(seconds: 5)); // let the "Saved" snackbar go
+    await t.tap(find.byKey(const Key('people_done')));
+    await t.pumpFor(const Duration(milliseconds: 600));
+    expect(find.text('The Derby Band'), findsOneWidget); // chip in the form
+
     await t.enterText(find.byKey(const Key('video_youtube')), 'not a link');
     final formList = find.descendant(of: find.byType(Form), matching: find.byType(Scrollable)).first;
     await t.scrollUntilVisible(find.byKey(const Key('video_save')), 300, scrollable: formList);
@@ -73,6 +88,7 @@ void main() {
     final created = store.lastSaved!;
     expect(created.title, 'Derby night');
     expect(created.isUpcoming, isTrue);
+    expect(created.peopleIds, hasLength(1));
 
     // Live tab: end the demo live first, then go live with ours.
     await t.tap(find.text('Live').last);

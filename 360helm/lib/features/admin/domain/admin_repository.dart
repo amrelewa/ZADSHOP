@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../catalog/domain/category.dart';
+import '../../catalog/domain/person.dart';
 import '../../catalog/domain/video.dart';
 
 /// Write side, used only by the admin panel (security rules enforce it).
@@ -27,8 +28,14 @@ abstract interface class AdminRepository {
   /// status → ended (it becomes a replay automatically).
   Future<void> endLive(String videoId);
 
+  /// Creates when `person.id` is empty; returns the id.
+  Future<String> savePerson(Person person);
+
+  /// Deletes the person and removes them from every video.
+  Future<void> deletePerson(String id);
+
   /// Uploads an image to Storage and returns its download URL.
-  /// [folder] is `thumbnails` or `categories`.
+  /// [folder] is `thumbnails`, `categories` or `people`.
   Future<String> uploadImage({required String folder, required String fileName, required Uint8List bytes});
 
   /// Queues a push to every user (FCM topic `live`); a Cloud Function sends it.

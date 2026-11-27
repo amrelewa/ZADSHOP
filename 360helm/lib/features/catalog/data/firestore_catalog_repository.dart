@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/catalog_repository.dart';
 import '../domain/category.dart';
+import '../domain/person.dart';
 import '../domain/video.dart';
 import 'catalog_mappers.dart';
 
@@ -25,6 +26,10 @@ class FirestoreCatalogRepository implements CatalogRepository {
       .snapshots()
       .map((s) => s.docs.map(videoFromDoc).whereType<Video>().toList()
         ..sort((a, b) => b.sortDate.compareTo(a.sortDate)));
+
+  @override
+  Stream<List<Person>> watchPeople() =>
+      _db.collection('people').orderBy('name').snapshots().map((s) => s.docs.map(personFromDoc).toList());
 }
 
 class FirestorePresenceRepository implements PresenceRepository {
