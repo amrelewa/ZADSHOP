@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm360/demo/demo_catalog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,6 +101,64 @@ void main() {
     expect(find.text('25K'), findsOneWidget); // 2140+5320+8710+4410+3030+980 = 24,590
     expect(find.text('Top videos'), findsOneWidget);
     expect(find.text('Inside the crowd (replay)'), findsOneWidget); // most viewed
+  });
+
+  // The phone's share sheet, simulated: returns [result] (null = unavailable).
+  void mockShareSheet(WidgetTester t, String? result, {void Function(Map<Object?, Object?>)? onShare}) {
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      onShare?.call(call.arguments as Map<Object?, Object?>);
+      return result;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+  }
+
+  testWidgets('share: the share sheet opens with the title and link', (t) async {
+    Map<Object?, Object?>? shared;
+    mockShareSheet(t, 'dev.fluttercommunity.plus/share/success', onShare: (a) => shared = a);
+    final store = await home(t);
+    await openVideo(t, 'Harbor sailing day');
+    final before = (await store.watchStats('t1').first).shares;
+    await t.tap(find.byKey(const Key('btn_share')));
+    await t.pumpFor(const Duration(milliseconds: 600));
+    expect(shared?['text'], contains('https://360helm.com/watch/t1'));
+    expect(shared?['text'], contains('Harbor sailing day'));
+    expect((await store.watchStats('t1').first).shares, before + 1);
+  });
+
+  testWidgets('share: no share sheet → link is copied and counted', (t) async {
+    String? copied;
+    mockShareSheet(t, null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final store = await home(t);
+    await openVideo(t, 'Harbor sailing day');
+    final before = (await store.watchStats('t1').first).shares;
+    await t.tap(find.byKey(const Key('btn_share')));
+    await t.pumpFor(const Duration(milliseconds: 600));
+    expect(copied, 'https://360helm.com/watch/t1');
+    expect(find.text('Link copied. Paste it anywhere to share'), findsOneWidget);
+    expect((await store.watchStats('t1').first).shares, before + 1);
+  });
+
+  testWidgets('share: clipboard blocked too → the link is shown to copy by hand', (t) async {
+    mockShareSheet(t, null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') throw PlatformException(code: 'denied');
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await home(t);
+    await openVideo(t, 'Harbor sailing day');
+    await t.tap(find.byKey(const Key('btn_share')));
+    await t.pumpFor(const Duration(milliseconds: 600));
+    expect(find.text('Share this video'), findsOneWidget);
+    expect(find.text('https://360helm.com/watch/t1'), findsOneWidget);
   });
 
   testWidgets('sign-in screen shows terms & privacy links', (t) async {

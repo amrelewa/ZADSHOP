@@ -1711,6 +1711,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'About'**
   String get about;
+
+  /// No description provided for @linkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied. Paste it anywhere to share'**
+  String get linkCopied;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyLink;
+
+  /// No description provided for @shareThisVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this video'**
+  String get shareThisVideo;
 }
 
 class _AppLocalizationsDelegate

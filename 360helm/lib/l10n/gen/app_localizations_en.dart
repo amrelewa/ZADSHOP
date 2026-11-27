@@ -898,4 +898,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get about => 'About';
+
+  @override
+  String get linkCopied => 'Link copied. Paste it anywhere to share';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get shareThisVideo => 'Share this video';
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -123,14 +125,56 @@ class _Action extends StatelessWidget {
       );
 }
 
+/// Share a video. Uses the phone's share sheet; when that isn't available
+/// (web, sandboxed pages, rare devices) the link is copied instead, and if even
+/// the clipboard is blocked the link is shown in a dialog to copy by hand.
+/// The tap never silently does nothing.
 Future<void> shareVideo(BuildContext context, WidgetRef ref, Video video) async {
   final l = context.l10n;
   final lang = Localizations.localeOf(context).languageCode;
   final url = '${AppConfig.shareBaseUrl}/${video.id}';
+  final text = l.shareText(video.localizedTitle(lang), url);
+  final repo = ref.read(engagementRepositoryProvider);
+
+  // Browsers: the Web Share API is often unavailable or blocked, so copy the
+  // link right away (still inside the tap, which the clipboard requires).
+  if (kIsWeb) {
+    await _copyLink(context, url);
+    await repo.recordShare(video.id).catchError((_) {});
+    return;
+  }
+
   try {
-    await SharePlus.instance.share(ShareParams(text: l.shareText(video.localizedTitle(lang), url)));
-    await ref.read(engagementRepositoryProvider).recordShare(video.id);
-  } catch (_) {/* share sheet unavailable (e.g. tests) */}
+    final result = await SharePlus.instance.share(ShareParams(text: text, subject: video.localizedTitle(lang)));
+    if (result.status == ShareResultStatus.unavailable) {
+      if (context.mounted) await _copyLink(context, url);
+    }
+    if (result.status != ShareResultStatus.dismissed) {
+      await repo.recordShare(video.id).catchError((_) {});
+    }
+  } catch (_) {
+    if (context.mounted) await _copyLink(context, url);
+    await repo.recordShare(video.id).catchError((_) {});
+  }
+}
+
+Future<void> _copyLink(BuildContext context, String url) async {
+  final l = context.l10n;
+  try {
+    // Some browsers reject the copy without ever answering; don't wait forever.
+    await Clipboard.setData(ClipboardData(text: url)).timeout(const Duration(seconds: 2));
+    if (context.mounted) context.showSnack(l.linkCopied);
+  } catch (_) {
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(l.shareThisVideo),
+        content: SelectableText(url, key: const Key('share_link_text')),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(l.done))],
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- hearts

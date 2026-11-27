@@ -474,5 +474,8 @@
   "privacyPolicy": "Privacy policy",
   "termsOfUse": "Terms of use",
   "legalNotice": "By continuing, you agree to our Terms of use and Privacy policy.",
-  "about": "About"
+  "about": "About",
+  "linkCopied": "Link copied. Paste it anywhere to share",
+  "copyLink": "Copy link",
+  "shareThisVideo": "Share this video"
 }

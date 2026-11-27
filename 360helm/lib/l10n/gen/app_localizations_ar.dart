@@ -893,4 +893,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get about => 'حول';
+
+  @override
+  String get linkCopied => 'تم نسخ الرابط. الصقه في أي مكان للمشاركة';
+
+  @override
+  String get copyLink => 'نسخ الرابط';
+
+  @override
+  String get shareThisVideo => 'شارك هذا الفيديو';
 }
