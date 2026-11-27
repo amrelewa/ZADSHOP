@@ -1,0 +1,116 @@
+# 360HELM — Firestore data model
+
+Designed for **all phases** now so later phases add code, not migrations.
+Rules: [`firebase/firestore.rules`](../firebase/firestore.rules) ·
+Indexes: [`firebase/firestore.indexes.json`](../firebase/firestore.indexes.json)
+
+```
+users/{uid}                 viewer profile                       (owner r/w, admin r)
+admins/{uid}                admin allow-list (console-created)   (owner r, nobody writes)
+categories/{categoryId}     Concerts, Cars, Work, Travel…        (signed-in r, admin w)
+videos/{videoId}            recorded videos + lives + replays    (signed-in r if published, admin w)
+app_config/{docId}          singletons, e.g. app_config/live     (signed-in r, admin w)
+notifications/{id}          push requests → Cloud Function       (admin only)
+```
+
+## `users/{uid}` — phase 1 ✅
+
+| field | type | notes |
+|---|---|---|
+| displayName | string? | |
+| email | string? | |
+| phoneNumber | string? | E.164 |
+| photoUrl | string? | provider photo or `users/{uid}/avatar.jpg` in Storage |
+| providers | string[] | `password`, `google.com`, `apple.com`, `phone` |
+| locale | string? | `en` / `ar` |
+| isPremium | bool | always `false` for now. **Only the backend** may set it (RevenueCat webhook later); rules block clients |
+| createdAt, lastLoginAt, updatedAt | timestamp | server timestamps |
+
+## `categories/{categoryId}` — phase 2 / 4
+
+| field | type | notes |
+|---|---|---|
+| nameEn | string | "Concerts" |
+| nameAr | string | "حفلات" |
+| icon | string | Material icon key, e.g. `music_note`, `directions_car` |
+| coverUrl | string? | Storage `categories/{id}.jpg` |
+| order | number | drag-to-reorder in admin panel writes this |
+| isVisible | bool | hide without deleting |
+| createdAt, updatedAt | timestamp | |
+
+## `videos/{videoId}` — phase 2–5
+
+One collection for recorded videos **and** lives, so an ended live *is*
+already a replay: the admin flips `status` from `live` to `ended` and it stays
+in its category.
+
+| field | type | notes |
+|---|---|---|
+| title, titleAr | string | `titleAr` optional; app falls back to `title` |
+| description, descriptionAr | string | |
+| categoryId | string | → `categories/{id}` |
+| thumbnailUrl | string | Storage `thumbnails/{videoId}.jpg` (or YouTube thumbnail) |
+| type | string | `recorded` \| `live` |
+| status | string | `scheduled` → `live` → `ended` for lives; `ready` for recorded |
+| isPublished | bool | drafts are invisible to viewers (**queries must filter on it**) |
+| isFeatured | bool | Home "featured" carousel |
+| source | map | **video-provider abstraction**, see below |
+| projection | string | `equirectangular` (default) \| `flat` |
+| stereo | string | `mono` (default) \| `top_bottom` \| `left_right` |
+| durationSec | number? | recorded / replay |
+| viewerCount | number | live only; updated by backend (phase 5) |
+| scheduledAt, startedAt, endedAt | timestamp? | lives |
+| publishedAt, createdAt, updatedAt | timestamp | |
+| searchKeywords | string[] | lowercase words of title/titleAr for simple search |
+| access | string | `free` (default) \| `premium` — **not enforced yet** (RevenueCat later) |
+
+### `source` — swap YouTube for your own server without touching the UI
+
+```jsonc
+// Phase 1–5: Insta360 → YouTube Live 360
+{ "provider": "youtube", "youtubeId": "dQw4w9WgXcQ" }
+
+// Future: Mux
+{ "provider": "mux", "playbackId": "abc123", "signed": false }
+
+// Future: AWS IVS / any HLS origin
+{ "provider": "hls", "url": "https://…/master.m3u8" }
+```
+
+The app maps `source.provider` → a `VideoSource` implementation behind one
+`VideoPlayerAdapter` interface (phase 3). Adding Mux/IVS = one new adapter
+class + admin form option; screens, Firestore queries and rules don't change.
+
+## `app_config/live` — phase 5
+
+| field | type | notes |
+|---|---|---|
+| videoId | string? | the video currently live (null when off-air) |
+| updatedAt | timestamp | |
+
+Home listens to this single doc for the **LIVE NOW** banner (cheaper than a
+query). The admin's "Go live / End live" button updates both this doc and the
+video's `status` in one batch.
+
+## `notifications/{id}` — phase 5
+
+`{ title, body, videoId?, topic: "live", createdAt, sentAt?, error? }` — the
+admin creates the doc; a Cloud Function (Blaze plan) sends it to the FCM topic
+`live` that every device subscribes to, then writes `sentAt`.
+
+## Storage layout
+
+```
+users/{uid}/avatar.jpg        owner writes, signed-in reads, ≤ 5 MB images
+thumbnails/{videoId}.jpg      admin writes, signed-in reads, ≤ 10 MB images
+categories/{categoryId}.jpg   admin writes, signed-in reads, ≤ 10 MB images
+```
+
+## Future: premium content (RevenueCat — not built yet)
+
+- RevenueCat webhook → Cloud Function sets `users/{uid}.isPremium` (rules
+  already block clients from touching it) and/or a custom claim `premium`.
+- `videos.access == "premium"` items show a lock; for real protection the
+  playable `source` moves to `videos/{id}/private/source`, readable only when
+  `request.auth.token.premium == true`. YouTube IDs are public anyway, so
+  this matters once you move to Mux/IVS with signed URLs.

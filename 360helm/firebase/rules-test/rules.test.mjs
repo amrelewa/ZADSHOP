@@ -1,0 +1,121 @@
+// Security-rules tests. Run: npm test  (starts the Firestore + Storage emulators)
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, describe, it } from 'node:test';
+import {
+  assertFails, assertSucceeds, initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp,
+} from 'firebase/firestore';
+import { ref, uploadBytes, getBytes } from 'firebase/storage';
+
+let env;
+const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-helm360',
+    firestore: { rules: readFileSync('../firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+    storage: { rules: readFileSync('../storage.rules', 'utf8'), host: '127.0.0.1', port: 9199 },
+  });
+});
+after(async () => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins/docAdmin'), { note: 'console-created' });
+    await setDoc(doc(db, 'users/alice'), { displayName: 'Alice', isPremium: false, createdAt: 1 });
+    await setDoc(doc(db, 'categories/cars'), { nameEn: 'Cars', order: 1 });
+    await setDoc(doc(db, 'videos/pub'), { title: 'Public', isPublished: true, categoryId: 'cars' });
+    await setDoc(doc(db, 'videos/draft'), { title: 'Draft', isPublished: false, categoryId: 'cars' });
+  });
+});
+
+const viewer = () => env.authenticatedContext('alice').firestore();
+const bob = () => env.authenticatedContext('bob').firestore();
+const claimAdmin = () => env.authenticatedContext('claimAdmin', { admin: true }).firestore();
+const docAdmin = () => env.authenticatedContext('docAdmin').firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+
+describe('users', () => {
+  it('owner can read own profile, others cannot', async () => {
+    await assertSucceeds(getDoc(doc(viewer(), 'users/alice')));
+    await assertFails(getDoc(doc(bob(), 'users/alice')));
+    await assertFails(getDoc(doc(anon(), 'users/alice')));
+  });
+  it('new user can create own profile, but not as premium', async () => {
+    await assertSucceeds(setDoc(doc(bob(), 'users/bob'), { displayName: 'Bob', isPremium: false, createdAt: serverTimestamp() }));
+    await env.clearFirestore();
+    await assertFails(setDoc(doc(bob(), 'users/bob'), { displayName: 'Bob', isPremium: true }));
+  });
+  it('cannot add unknown fields (e.g. role)', async () => {
+    await assertFails(setDoc(doc(bob(), 'users/bob'), { displayName: 'Bob', role: 'admin' }));
+  });
+  it('owner can update name but not isPremium / createdAt', async () => {
+    await assertSucceeds(updateDoc(doc(viewer(), 'users/alice'), { displayName: 'Al', lastLoginAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(viewer(), 'users/alice'), { isPremium: true }));
+    await assertFails(updateDoc(doc(viewer(), 'users/alice'), { createdAt: 2 }));
+  });
+  it('cannot write someone else\'s profile', async () => {
+    await assertFails(updateDoc(doc(bob(), 'users/alice'), { displayName: 'hacked' }));
+  });
+});
+
+describe('admins collection', () => {
+  it('user can read own admin doc only, nobody can write', async () => {
+    await assertSucceeds(getDoc(doc(docAdmin(), 'admins/docAdmin')));
+    await assertFails(getDoc(doc(viewer(), 'admins/docAdmin')));
+    await assertFails(setDoc(doc(viewer(), 'admins/alice'), {}));
+    await assertFails(setDoc(doc(claimAdmin(), 'admins/alice'), {}));
+  });
+});
+
+describe('content', () => {
+  it('signed-in viewers read categories; anonymous cannot', async () => {
+    await assertSucceeds(getDocs(collection(viewer(), 'categories')));
+    await assertFails(getDocs(collection(anon(), 'categories')));
+  });
+  it('viewers cannot write content', async () => {
+    await assertFails(setDoc(doc(viewer(), 'categories/x'), { nameEn: 'X' }));
+    await assertFails(setDoc(doc(viewer(), 'videos/x'), { title: 'X', isPublished: true }));
+    await assertFails(deleteDoc(doc(viewer(), 'videos/pub')));
+  });
+  it('viewers see published videos only', async () => {
+    await assertSucceeds(getDoc(doc(viewer(), 'videos/pub')));
+    await assertFails(getDoc(doc(viewer(), 'videos/draft')));
+    await assertSucceeds(getDocs(query(collection(viewer(), 'videos'), where('isPublished', '==', true))));
+    await assertFails(getDocs(collection(viewer(), 'videos'))); // unfiltered query rejected
+  });
+  for (const [name, ctx] of [['claim admin', claimAdmin], ['admins/{uid} admin', docAdmin]]) {
+    it(`${name} can write and read everything`, async () => {
+      await assertSucceeds(setDoc(doc(ctx(), 'categories/travel'), { nameEn: 'Travel', order: 2 }));
+      await assertSucceeds(setDoc(doc(ctx(), 'videos/new'), { title: 'New', isPublished: false }));
+      await assertSucceeds(getDoc(doc(ctx(), 'videos/draft')));
+      await assertSucceeds(setDoc(doc(ctx(), 'app_config/live'), { videoId: 'new' }));
+      await assertSucceeds(setDoc(doc(ctx(), 'notifications/n1'), { title: 'Live!' }));
+    });
+  }
+  it('viewers cannot send notifications', async () => {
+    await assertFails(setDoc(doc(viewer(), 'notifications/n1'), { title: 'spam' }));
+  });
+  it('unknown collections are closed', async () => {
+    await assertFails(setDoc(doc(claimAdmin(), 'random/x'), { a: 1 }));
+  });
+});
+
+describe('storage', () => {
+  const st = (uid, claims) => (uid ? env.authenticatedContext(uid, claims) : env.unauthenticatedContext()).storage();
+  const img = { contentType: 'image/png' };
+  it('user uploads own avatar only, images only', async () => {
+    await assertSucceeds(uploadBytes(ref(st('alice'), 'users/alice/avatar.jpg'), png, img));
+    await assertFails(uploadBytes(ref(st('bob'), 'users/alice/avatar.jpg'), png, img));
+    await assertFails(uploadBytes(ref(st('alice'), 'users/alice/evil.sh'), png, { contentType: 'text/x-sh' }));
+  });
+  it('only admin uploads thumbnails; signed-in users read them', async () => {
+    await assertFails(uploadBytes(ref(st('alice'), 'thumbnails/v1.jpg'), png, img));
+    await assertSucceeds(uploadBytes(ref(st('claimAdmin', { admin: true }), 'thumbnails/v1.jpg'), png, img));
+    await assertSucceeds(getBytes(ref(st('alice'), 'thumbnails/v1.jpg')));
+    await assertFails(getBytes(ref(st(null), 'thumbnails/v1.jpg')));
+  });
+});

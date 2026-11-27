@@ -1,0 +1,11 @@
+{
+  "name": "helm360-admin-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "set-admin": "node set-admin.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

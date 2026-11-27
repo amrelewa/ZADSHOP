@@ -1,0 +1,228 @@
+# 360HELM — Setup guide (macOS)
+
+Do these steps once, in order. Anything marked **🖐 Manual** happens in a web
+console or in Xcode; everything else is a terminal command run from the
+`360helm/` folder.
+
+> Bundle ID / package name on **both** platforms: **`com.helm360.app`**
+> (Android IDs can't start with a digit, so `com.360helm…` isn't allowed).
+> If you want a different one, change it *before* step 2.
+
+---
+
+## 0. Install the tools (one time)
+
+```bash
+# Homebrew (skip if you have it): https://brew.sh
+brew install --cask flutter          # Flutter SDK (3.50+)
+brew install node                    # for the Firebase CLI
+npm install -g firebase-tools        # `firebase` command
+dart pub global activate flutterfire_cli
+echo 'export PATH="$PATH:$HOME/.pub-cache/bin"' >> ~/.zshrc && source ~/.zshrc
+```
+
+- **Xcode** (App Store) → open it once, accept the licence, then
+  `sudo xcodebuild -runFirstLaunch`.
+- **Android Studio** → *More Actions → SDK Manager*: install the latest SDK +
+  command-line tools; *Virtual Device Manager*: create a Pixel emulator.
+- Run `flutter doctor` until iOS and Android both show ✓.
+
+## 1. Get the code
+
+```bash
+git clone https://github.com/amrelewa/ZADSHOP.git
+cd ZADSHOP
+git checkout claude/360helm-flutter-setup-xeczb4
+cd 360helm
+flutter pub get
+flutter run        # before Firebase: shows "Firebase is not configured yet" — expected
+```
+
+## 2. Create the Firebase project — 🖐 Manual + terminal
+
+1. 🖐 <https://console.firebase.google.com> → **Add project** → name `360helm`
+   (Google Analytics: optional).
+2. 🖐 **Billing plan.** Auth + Firestore work on the free *Spark* plan, but:
+   - **Cloud Storage** (profile photos, thumbnails) needs the *Blaze* plan for
+     new projects;
+   - **Cloud Functions** (phase 5 "We're live" push) need *Blaze* too.
+
+   Blaze is pay-as-you-go *with the same free quota*; a small app like this
+   normally costs $0. Upgrade, then **Google Cloud console → Billing → Budgets
+   & alerts → create a $5 budget alert** so you're never surprised.
+3. 🖐 **Build → Authentication → Get started**, then on *Sign-in method*
+   enable **Email/Password**, **Google**, **Apple** and **Phone**.
+   (Enable Google *before* the next command, so its client IDs get generated.)
+4. Terminal — link the app to Firebase:
+
+   ```bash
+   firebase login
+   flutterfire configure \
+     --project=<your-firebase-project-id> \
+     --platforms=ios,android \
+     --ios-bundle-id=com.helm360.app \
+     --android-package-name=com.helm360.app
+   ```
+
+   This creates `lib/firebase_options.dart` (replacing the placeholder),
+   `android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`,
+   and adds the Google Services Gradle plugin.
+   **Re-run this command whenever you add an SHA fingerprint or enable a new
+   sign-in provider.**
+
+## 3. Firestore + Storage — 🖐 Manual + terminal
+
+1. 🖐 **Build → Firestore Database → Create database** → *production mode* →
+   pick a location near your viewers (e.g. `eur3` for Europe/Middle East).
+   ⚠️ The location can't be changed later.
+2. 🖐 **Build → Storage → Get started** (same location).
+3. Deploy the security rules and indexes in this repo:
+
+   ```bash
+   firebase use <your-firebase-project-id>
+   firebase deploy --only firestore:rules,firestore:indexes,storage
+   ```
+
+   Rules summary: viewers can only *read* content and edit their *own*
+   profile; only the admin can write content. They're covered by 15
+   automated tests (`cd firebase/rules-test && npm install && npm test`).
+
+## 4. Run on simulators
+
+```bash
+open -a Simulator               # iOS
+flutter run                     # pick the device
+flutter run -d emulator-5554    # Android emulator (start it from Android Studio)
+```
+
+Email/password sign-up/sign-in works now. Google/Apple/Phone need steps 5–7.
+
+## 5. Google sign-in
+
+**Android** 🖐
+1. Get your debug keystore fingerprints:
+   ```bash
+   keytool -list -v -alias androiddebugkey -keystore ~/.android/debug.keystore \
+           -storepass android -keypass android | grep -E "SHA1|SHA256"
+   ```
+2. Firebase console → ⚙️ **Project settings → Your apps → Android app →
+   Add fingerprint** → add **both** SHA-1 and SHA-256.
+3. Re-run `flutterfire configure …` (step 2.4).
+4. Later, for Play Store builds, also add the SHA-1/256 shown in
+   *Play Console → Setup → App signing*.
+
+**iOS** 🖐
+1. Open `ios/Runner/GoogleService-Info.plist`, copy the value of
+   **`REVERSED_CLIENT_ID`** (looks like `com.googleusercontent.apps.1234-abc`).
+2. In `ios/Runner/Info.plist`, replace
+   `com.googleusercontent.apps.REPLACE-WITH-REVERSED-CLIENT-ID` with it.
+
+(The iOS client ID itself is read automatically from `firebase_options.dart`.)
+
+## 6. Sign in with Apple
+
+Needs a paid **Apple Developer Program** membership ($99/yr) — you need it
+for the App Store anyway.
+
+**a) iOS (required)** 🖐
+1. <https://developer.apple.com/account/resources/identifiers> → **+** →
+   *App IDs* → `com.helm360.app` → tick **Sign in with Apple** and
+   **Push Notifications** → Save.
+2. Xcode: `open ios/Runner.xcworkspace` → *Runner* target →
+   **Signing & Capabilities** → choose your **Team** → **+ Capability**:
+   - **Sign in with Apple**
+   - **Push Notifications** (used for phone auth on iOS + phase 5)
+   - **Background Modes** → tick **Remote notifications**
+3. Firebase → Authentication → Sign-in method → **Apple** → enabled (no extra
+   fields needed for iOS-only).
+
+**b) Android (optional)** — Apple sign-in on Android opens a web page.
+1. 🖐 Apple Developer → Identifiers → **+** → *Services IDs* → e.g.
+   `com.helm360.app.signin` → enable Sign in with Apple → *Configure*:
+   domain `<project-id>.firebaseapp.com`, return URL
+   `https://<project-id>.firebaseapp.com/__/auth/handler`.
+2. 🖐 Apple Developer → **Keys** → **+** → enable Sign in with Apple → download
+   the `.p8` key (note the Key ID and your Team ID).
+3. 🖐 Firebase → Apple provider → fill *Services ID*, *Team ID*, *Key ID*,
+   *private key*.
+4. In code: `lib/core/config/app_config.dart` → `appleSignInOnAndroid = true`.
+
+## 7. Phone number sign-in (OTP)
+
+**Development tip:** Firebase → Authentication → Sign-in method → Phone →
+**Phone numbers for testing** → add e.g. `+1 650-555-1234` / code `123456`.
+Test numbers never send a real SMS and work on simulators. Real SMS are
+billed per message by Google (see Firebase pricing).
+
+**Android** 🖐 — the SHA-256 from step 5 is required (Play Integrity). Without
+it Firebase falls back to a reCAPTCHA web page.
+
+**iOS** 🖐 — Firebase verifies the device with a silent push, falling back to reCAPTCHA:
+1. Apple Developer → **Keys** → **+** → enable **Apple Push Notifications
+   service (APNs)** → download the `.p8` (you can reuse one key for APNs and Apple sign-in).
+2. Firebase → ⚙️ Project settings → **Cloud Messaging** → *Apple app
+   configuration* → **Upload APNs auth key** (Key ID + Team ID). This same key
+   powers the "We're live" push in phase 5.
+3. reCAPTCHA fallback: Firebase → ⚙️ Project settings → *Your apps → iOS* →
+   copy **Encoded App ID** (`app-1-1234…-ios-abcd…`) and replace
+   `app-1-REPLACE-WITH-ENCODED-APP-ID` in `ios/Runner/Info.plist`.
+4. The iOS **simulator** can't receive pushes → it uses reCAPTCHA (or use a
+   test number). A real iPhone uses the silent push.
+
+## 8. Make yourself the admin
+
+1. Run the app and create your account (any method).
+2. Pick **one** of the two methods:
+
+   **A — quickest (console, no code):** 🖐 Firebase → Authentication → Users →
+   copy your **User UID**. Then Firestore → **Start collection** `admins` →
+   Document ID = *your UID* → add any field (e.g. `note: "owner"`) → Save.
+
+   **B — custom claim (recommended long-term):**
+   ```bash
+   # Firebase → ⚙️ Project settings → Service accounts → Generate new private key
+   # Save it as tools/admin/service-account.json (git-ignored — never commit it)
+   cd tools/admin && npm install
+   node set-admin.mjs ./service-account.json you@example.com
+   ```
+3. **Sign out and back in** in the app → **Profile** shows an **Admin** badge
+   and an *Admin panel* entry (built in phase 4).
+
+The security rules accept either method.
+
+## 9. Run on your iPhone
+
+Connect it by cable → Xcode → *Runner → Signing & Capabilities* → your Team →
+`flutter run -d <iphone>` (on the phone: *Settings → General → VPN & Device
+Management → trust* the developer the first time; *Settings → Privacy &
+Security → Developer Mode → on*).
+
+---
+
+## ✅ Phase 1 acceptance checklist
+
+Tick these on a simulator **and** a real device:
+
+- [ ] Splash animation → 3 onboarding slides (swipe and *Next*), *Skip* works
+- [ ] Onboarding doesn't come back after the first launch
+- [ ] Sign up with email → lands on Home "Hi <name>"
+- [ ] Log out → log in with email; wrong password shows an error
+- [ ] Forgot password → email arrives
+- [ ] Google sign-in (iOS + Android)
+- [ ] Apple sign-in (iOS)
+- [ ] Phone sign-in with a test number, then a real number
+- [ ] Profile: edit name + photo; changes persist after restarting the app
+- [ ] Profile → Language → العربية: whole UI flips to RTL; restart keeps Arabic
+- [ ] Firestore → `users/<uid>` document was created
+- [ ] After step 8, Profile shows the **Admin** badge
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "Firebase is not configured yet" | Run step 2.4 (`flutterfire configure`). |
+| Google sign-in on Android: `[16] Account reauth failed` / `developer error` | SHA-1/256 missing → step 5, then re-run `flutterfire configure`. |
+| Google sign-in on iOS crashes immediately | URL scheme not set → step 5 iOS. |
+| Phone auth on iOS: "Token mismatch" / no SMS | APNs key not uploaded or Push capability missing → step 7. |
+| Apple sign-in: `AuthorizationError 1000` | *Sign in with Apple* capability missing in Xcode → step 6a. |
+| `PERMISSION_DENIED` in logs | Rules not deployed → step 3.3. |

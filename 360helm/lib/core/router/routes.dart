@@ -1,0 +1,20 @@
+/// Route paths in one place so screens never hard-code strings.
+abstract final class Routes {
+  static const splash = '/splash';
+  static const onboarding = '/onboarding';
+  static const login = '/login';
+  static const signUp = '/signup';
+  static const forgotPassword = '/forgot-password';
+  static const phone = '/phone';
+
+  static const home = '/home';
+  static const search = '/search';
+  static const profile = '/profile';
+  static const editProfile = '/profile/edit';
+
+  // Phase 4
+  static const admin = '/admin';
+
+  /// Screens a signed-out user is allowed to see.
+  static const publicRoutes = {login, signUp, forgotPassword, phone};
+}

@@ -1,0 +1,83 @@
+rules_version = '2';
+
+// 360HELM Firestore security rules.
+// Viewers: read-only on content, may edit only their own profile.
+// Admin:   full write access to content (custom claim `admin: true`,
+//          or a document at /admins/{uid} created in the Firebase console).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.token.get('admin', false) == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Fields a user may write on their own profile. `isPremium` is managed by
+    // the backend only (RevenueCat webhook, later).
+    function profileKeys() {
+      return ['displayName', 'email', 'phoneNumber', 'photoUrl', 'providers',
+              'locale', 'isPremium', 'createdAt', 'lastLoginAt', 'updatedAt'];
+    }
+
+    // ---------------------------------------------------------------- users
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(profileKeys())
+        && (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false);
+
+      allow update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(profileKeys())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPremium', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Admin allow-list. Readable by its owner (so the app can show the admin
+    // panel); writable only from the Firebase console / Admin SDK.
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------- content
+    match /categories/{categoryId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /videos/{videoId} {
+      // Viewers only see published items. Queries must therefore filter on
+      // `isPublished == true` (the app does), otherwise they're rejected.
+      allow read: if isAdmin() || (signedIn() && resource.data.isPublished == true);
+      allow write: if isAdmin();
+    }
+
+    // Singleton docs such as app_config/live (current live stream pointer).
+    match /app_config/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Phase 5: admin writes here → Cloud Function sends the push.
+    match /notifications/{notificationId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,101 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/auth/presentation/screens/forgot_password_screen.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/phone_auth_screen.dart';
+import '../../features/auth/presentation/screens/sign_up_screen.dart';
+import '../../features/home/presentation/home_screen.dart';
+import '../../features/home/presentation/home_shell.dart';
+import '../../features/home/presentation/search_screen.dart';
+import '../../features/onboarding/data/onboarding_repository.dart';
+import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/onboarding/presentation/splash_screen.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
+import 'routes.dart';
+
+/// Pure function so it can be unit-tested without a router.
+String? resolveRedirect({
+  required String location,
+  required bool splashDone,
+  required bool authLoading,
+  required bool signedIn,
+  required bool onboardingSeen,
+}) {
+  if (!splashDone || authLoading) return location == Routes.splash ? null : Routes.splash;
+
+  if (!signedIn) {
+    if (!onboardingSeen) return location == Routes.onboarding ? null : Routes.onboarding;
+    return Routes.publicRoutes.contains(location) ? null : Routes.login;
+  }
+
+  // Signed in: leave the entry flow.
+  if (location == Routes.splash || location == Routes.onboarding || Routes.publicRoutes.contains(location)) {
+    return Routes.home;
+  }
+  return null;
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  // Bridge Riverpod → GoRouter: bump this to re-run `redirect`.
+  final refresh = ValueNotifier<int>(0);
+  void bump(_, _) => refresh.value++;
+  ref
+    ..listen(authStateProvider, bump)
+    ..listen(onboardingSeenProvider, bump)
+    ..listen(splashDoneProvider, bump)
+    ..onDispose(refresh.dispose);
+
+  final router = GoRouter(
+    initialLocation: Routes.splash,
+    refreshListenable: refresh,
+    debugLogDiagnostics: false,
+    redirect: (context, state) {
+      final auth = ref.read(authStateProvider);
+      return resolveRedirect(
+        location: state.matchedLocation,
+        splashDone: ref.read(splashDoneProvider),
+        authLoading: auth.isLoading && !auth.hasValue,
+        signedIn: auth.value != null,
+        onboardingSeen: ref.read(onboardingSeenProvider),
+      );
+    },
+    routes: [
+      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: Routes.onboarding, pageBuilder: (_, s) => _fade(s, const OnboardingScreen())),
+      GoRoute(path: Routes.login, pageBuilder: (_, s) => _fade(s, const LoginScreen())),
+      GoRoute(path: Routes.signUp, builder: (_, _) => const SignUpScreen()),
+      GoRoute(path: Routes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
+      GoRoute(path: Routes.phone, builder: (_, _) => const PhoneAuthScreen()),
+      StatefulShellRoute.indexedStack(
+        pageBuilder: (_, s, shell) => _fade(s, HomeShell(shell: shell)),
+        branches: [
+          StatefulShellBranch(routes: [GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.search, builder: (_, _) => const SearchScreen())]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.profile,
+                builder: (_, _) => const ProfileScreen(),
+                routes: [GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen())],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+CustomTransitionPage<void> _fade(GoRouterState state, Widget child) => CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 450),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child),
+    );

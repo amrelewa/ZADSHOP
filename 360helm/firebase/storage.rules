@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// 360HELM Cloud Storage rules.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.token.get('admin', false) == true ||
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isImage(maxMb) {
+      return request.resource.contentType.matches('image/.*')
+        && request.resource.size < maxMb * 1024 * 1024;
+    }
+
+    // Profile pictures: users/{uid}/avatar.jpg
+    match /users/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid && isImage(5);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Admin-managed artwork: video thumbnails and category covers.
+    match /thumbnails/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if isAdmin() && isImage(10);
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if isAdmin() && isImage(10);
+      allow delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
