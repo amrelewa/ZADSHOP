@@ -55,6 +55,8 @@ flutter analyze
 flutter test                                              # unit + full-app widget flows (fake backend)
 flutter test screenshots/ --update-goldens                # renders screenshots/out/*.png
 cd firebase/rules-test && npm install && npm test         # security rules on emulators
+flutter run -d chrome -t lib/main_demo.dart               # web demo: real UI, in-memory sign-in (SMS code 123456)
+flutter build web -t lib/main_demo.dart --no-web-resources-cdn
 ```
 
 ## Phases
