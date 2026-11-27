@@ -541,4 +541,123 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get notificationsTitle => 'إشعارات البث';
+
+  @override
+  String get users => 'المستخدمين';
+
+  @override
+  String usersTotal(int count) {
+    return '$count مستخدم';
+  }
+
+  @override
+  String newThisWeek(int count) {
+    return '$count جديد هذا الأسبوع';
+  }
+
+  @override
+  String get filterAll => 'الكل';
+
+  @override
+  String get filterAdmins => 'الأدمن';
+
+  @override
+  String get filterViewers => 'المشاهدين';
+
+  @override
+  String get filterBlocked => 'موقوفين';
+
+  @override
+  String get searchUsers => 'ابحث بالاسم أو الإيميل أو الموبايل';
+
+  @override
+  String get owner => 'المالك';
+
+  @override
+  String get you => 'أنت';
+
+  @override
+  String joinedOn(String date) {
+    return 'انضم $date';
+  }
+
+  @override
+  String lastSignIn(String date) {
+    return 'آخر دخول $date';
+  }
+
+  @override
+  String get signInMethod => 'طريقة الدخول';
+
+  @override
+  String get role => 'الصلاحية';
+
+  @override
+  String get makeAdmin => 'اجعله أدمن';
+
+  @override
+  String get removeAdmin => 'اجعله مشاهد';
+
+  @override
+  String makeAdminConfirm(String name) {
+    return 'منح $name صلاحية الأدمن الكاملة؟ سيتمكن من النشر والبث وإدارة المستخدمين.';
+  }
+
+  @override
+  String removeAdminConfirm(String name) {
+    return 'إرجاع $name إلى مشاهد؟';
+  }
+
+  @override
+  String get block => 'إيقاف';
+
+  @override
+  String get unblock => 'إلغاء الإيقاف';
+
+  @override
+  String blockConfirm(String name) {
+    return 'إيقاف $name؟ لن يتمكن من مشاهدة أي شيء حتى تلغي الإيقاف.';
+  }
+
+  @override
+  String get ownerProtected => 'لا يمكن تغيير صلاحيات المالك.';
+
+  @override
+  String get cantChangeSelf => 'لا يمكنك إزالة صلاحية الأدمن عن نفسك.';
+
+  @override
+  String get demoteToBlock => 'اجعله مشاهداً أولاً لتتمكن من إيقافه.';
+
+  @override
+  String get roleUpdated => 'تم التحديث';
+
+  @override
+  String get noUsersFound => 'لا يوجد مستخدمون';
+
+  @override
+  String get blockedTitle => 'الحساب موقوف';
+
+  @override
+  String get blockedBody =>
+      'تم إيقاف حسابك. إذا كنت تعتقد أن هذا خطأ، تواصل مع 360HELM.';
+
+  @override
+  String get quality => 'الجودة';
+
+  @override
+  String get qualityAuto => 'تلقائي';
+
+  @override
+  String get qualityAutoHint =>
+      'أفضل جودة حسب سرعة الإنترنت، وتتغير تلقائياً لتجنب التقطيع';
+
+  @override
+  String get qualityYoutube =>
+      'يختار YouTube أفضل جودة حسب سرعة الإنترنت تلقائياً.';
+
+  @override
+  String get qualityTooHigh => 'غير مدعومة على هذا الهاتف';
+
+  @override
+  String get reconnecting => 'جاري إعادة الاتصال…';
 }

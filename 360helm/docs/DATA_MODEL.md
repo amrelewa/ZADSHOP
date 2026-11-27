@@ -6,7 +6,7 @@ Indexes: [`firebase/firestore.indexes.json`](../firebase/firestore.indexes.json)
 
 ```
 users/{uid}                 viewer profile                       (owner r/w, admin r)
-admins/{uid}                admin allow-list (console-created)   (owner r, nobody writes)
+admins/{uid}                roles: {owner?, grantedBy, grantedAt} (self/admin r; admin create/delete, owner protected)
 categories/{categoryId}     Concerts, Cars, Work, Travel…        (signed-in r, admin w)
 videos/{videoId}            recorded videos + lives + replays    (signed-in r if published, admin w)
 videos/{id}/viewers/{uid}   live presence heartbeat              (signed-in r, owner w)
@@ -24,6 +24,7 @@ notifications/{id}          push requests → Cloud Function       (admin only)
 | photoUrl | string? | provider photo or `users/{uid}/avatar.jpg` in Storage |
 | providers | string[] | `password`, `google.com`, `apple.com`, `phone` |
 | locale | string? | `en` / `ar` |
+| blocked, blockedAt | bool, timestamp | set by an admin; blocked users get no content (rules) |
 | isPremium | bool | always `false` for now. **Only the backend** may set it (RevenueCat webhook later); rules block clients |
 | createdAt, lastLoginAt, updatedAt | timestamp | server timestamps |
 

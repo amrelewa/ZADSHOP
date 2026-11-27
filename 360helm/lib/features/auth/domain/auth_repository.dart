@@ -36,6 +36,9 @@ abstract interface class AuthRepository {
   /// True when the user has the `admin` custom claim (or an admins/{uid} doc).
   Future<bool> isAdmin();
 
+  /// Live version of [isAdmin]: updates when the owner grants/revokes the role.
+  Stream<bool> watchIsAdmin();
+
   Future<void> updateProfile({String? displayName, String? photoUrl});
   Future<void> signOut();
 }

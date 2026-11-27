@@ -62,12 +62,59 @@ describe('users', () => {
   });
 });
 
-describe('admins collection', () => {
-  it('user can read own admin doc only, nobody can write', async () => {
+describe('roles (admins collection)', () => {
+  const owner = () => env.authenticatedContext('theOwner').firestore();
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'admins/theOwner'), { owner: true });
+      await setDoc(doc(db, 'users/bob'), { displayName: 'Bob' });
+    });
+  });
+  it('viewers can read only their own role doc and cannot promote anyone', async () => {
     await assertSucceeds(getDoc(doc(docAdmin(), 'admins/docAdmin')));
     await assertFails(getDoc(doc(viewer(), 'admins/docAdmin')));
-    await assertFails(setDoc(doc(viewer(), 'admins/alice'), {}));
-    await assertFails(setDoc(doc(claimAdmin(), 'admins/alice'), {}));
+    await assertFails(setDoc(doc(viewer(), 'admins/alice'), { grantedBy: 'alice' }));
+    await assertFails(getDocs(collection(viewer(), 'admins')));
+  });
+  it('admin promotes a registered user, but not an unknown uid or an owner', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'admins/bob'), { grantedBy: 'theOwner', grantedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(owner(), 'admins/ghost'), { grantedBy: 'theOwner' }));
+    await assertFails(setDoc(doc(claimAdmin(), 'admins/alice'), { owner: true }));
+  });
+  it('admin demotes other admins, never the owner, never themselves', async () => {
+    await assertSucceeds(deleteDoc(doc(owner(), 'admins/docAdmin')));
+    await assertFails(deleteDoc(doc(docAdmin(), 'admins/theOwner')));
+    await assertFails(deleteDoc(doc(owner(), 'admins/theOwner')));
+  });
+  it('admin lists users and roles', async () => {
+    await assertSucceeds(getDocs(collection(owner(), 'users')));
+    await assertSucceeds(getDocs(collection(owner(), 'admins')));
+    await assertFails(getDocs(collection(viewer(), 'users')));
+  });
+});
+
+describe('blocking', () => {
+  const owner = () => env.authenticatedContext('theOwner').firestore();
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'admins/theOwner'), { owner: true });
+    });
+  });
+  it('admin can block a viewer (only the block fields)', async () => {
+    await assertSucceeds(updateDoc(doc(owner(), 'users/alice'), { blocked: true, blockedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(owner(), 'users/alice'), { displayName: 'renamed' }));
+  });
+  it('admins cannot be blocked', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'users/docAdmin'), { displayName: 'A' }));
+    await assertFails(updateDoc(doc(owner(), 'users/docAdmin'), { blocked: true }));
+  });
+  it('blocked viewer sees no content and cannot unblock themselves', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { blocked: true }));
+    await assertFails(getDoc(doc(viewer(), 'videos/pub')));
+    await assertFails(getDocs(collection(viewer(), 'categories')));
+    await assertFails(updateDoc(doc(viewer(), 'users/alice'), { blocked: false }));
+    await assertSucceeds(getDoc(doc(viewer(), 'users/alice'))); // can still read own profile
   });
 });
 

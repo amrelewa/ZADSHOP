@@ -13,6 +13,7 @@ abstract final class Routes {
   static const editProfile = '/profile/edit';
 
   static const admin = '/admin';
+  static const blocked = '/blocked';
 
   static String category(String id) => '/category/$id';
   static String watch(String id) => '/watch/$id';

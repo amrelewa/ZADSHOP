@@ -1093,6 +1093,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Live notifications'**
   String get notificationsTitle;
+
+  /// No description provided for @users.
+  ///
+  /// In en, this message translates to:
+  /// **'Users'**
+  String get users;
+
+  /// No description provided for @usersTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} users'**
+  String usersTotal(int count);
+
+  /// No description provided for @newThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new this week'**
+  String newThisWeek(int count);
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @filterAdmins.
+  ///
+  /// In en, this message translates to:
+  /// **'Admins'**
+  String get filterAdmins;
+
+  /// No description provided for @filterViewers.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers'**
+  String get filterViewers;
+
+  /// No description provided for @filterBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get filterBlocked;
+
+  /// No description provided for @searchUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, email or phone'**
+  String get searchUsers;
+
+  /// No description provided for @owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get owner;
+
+  /// No description provided for @you.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get you;
+
+  /// No description provided for @joinedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined {date}'**
+  String joinedOn(String date);
+
+  /// No description provided for @lastSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sign-in {date}'**
+  String lastSignIn(String date);
+
+  /// No description provided for @signInMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in with'**
+  String get signInMethod;
+
+  /// No description provided for @role.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get role;
+
+  /// No description provided for @makeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Make admin'**
+  String get makeAdmin;
+
+  /// No description provided for @removeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Make viewer'**
+  String get removeAdmin;
+
+  /// No description provided for @makeAdminConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Give {name} full admin access? They\'ll be able to publish, go live and manage users.'**
+  String makeAdminConfirm(String name);
+
+  /// No description provided for @removeAdminConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Make {name} a viewer again?'**
+  String removeAdminConfirm(String name);
+
+  /// No description provided for @block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get block;
+
+  /// No description provided for @unblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get unblock;
+
+  /// No description provided for @blockConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}? They won\'t be able to watch anything until you unblock them.'**
+  String blockConfirm(String name);
+
+  /// No description provided for @ownerProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'The owner\'s access can\'t be changed.'**
+  String get ownerProtected;
+
+  /// No description provided for @cantChangeSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t remove your own admin role.'**
+  String get cantChangeSelf;
+
+  /// No description provided for @demoteToBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Make them a viewer first to block them.'**
+  String get demoteToBlock;
+
+  /// No description provided for @roleUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get roleUpdated;
+
+  /// No description provided for @noUsersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No users found'**
+  String get noUsersFound;
+
+  /// No description provided for @blockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account suspended'**
+  String get blockedTitle;
+
+  /// No description provided for @blockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been suspended. If you think this is a mistake, contact 360HELM.'**
+  String get blockedBody;
+
+  /// No description provided for @quality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get quality;
+
+  /// No description provided for @qualityAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get qualityAuto;
+
+  /// No description provided for @qualityAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Best quality for your connection; changes automatically to avoid stalls'**
+  String get qualityAutoHint;
+
+  /// No description provided for @qualityYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube picks the best quality for your connection automatically.'**
+  String get qualityYoutube;
+
+  /// No description provided for @qualityTooHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supported on this phone'**
+  String get qualityTooHigh;
+
+  /// No description provided for @reconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get reconnecting;
 }
 
 class _AppLocalizationsDelegate

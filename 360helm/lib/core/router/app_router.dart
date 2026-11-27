@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/admin/presentation/admin_home_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/auth/presentation/screens/blocked_screen.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/phone_auth_screen.dart';
@@ -28,6 +29,7 @@ String? resolveRedirect({
   required bool signedIn,
   required bool onboardingSeen,
   bool isAdmin = false,
+  bool blocked = false,
 }) {
   if (!splashDone || authLoading) return location == Routes.splash ? null : Routes.splash;
 
@@ -35,6 +37,10 @@ String? resolveRedirect({
     if (!onboardingSeen) return location == Routes.onboarding ? null : Routes.onboarding;
     return Routes.publicRoutes.contains(location) ? null : Routes.login;
   }
+
+  // Blocked by an admin: only the "suspended" screen.
+  if (blocked) return location == Routes.blocked ? null : Routes.blocked;
+  if (location == Routes.blocked) return Routes.home;
 
   // Signed in: leave the entry flow.
   if (location == Routes.splash || location == Routes.onboarding || Routes.publicRoutes.contains(location)) {
@@ -54,6 +60,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     ..listen(onboardingSeenProvider, bump)
     ..listen(splashDoneProvider, bump)
     ..listen(isAdminProvider, bump)
+    ..listen(isBlockedProvider, bump)
     ..onDispose(refresh.dispose);
 
   final router = GoRouter(
@@ -69,6 +76,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         signedIn: auth.value != null,
         onboardingSeen: ref.read(onboardingSeenProvider),
         isAdmin: ref.read(isAdminProvider).value ?? false,
+        blocked: ref.read(isBlockedProvider) && !(ref.read(isAdminProvider).value ?? false),
       );
     },
     routes: [
@@ -87,6 +95,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, s) => _fade(s, PlayerScreen(videoId: s.pathParameters['id']!)),
       ),
       GoRoute(path: Routes.admin, builder: (_, _) => const AdminHomeScreen()),
+      GoRoute(path: Routes.blocked, builder: (_, _) => const BlockedScreen()),
       StatefulShellRoute.indexedStack(
         pageBuilder: (_, s, shell) => _fade(s, HomeShell(shell: shell)),
         branches: [

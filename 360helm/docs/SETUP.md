@@ -169,26 +169,30 @@ it Firebase falls back to a reCAPTCHA web page.
 4. The iOS **simulator** can't receive pushes → it uses reCAPTCHA (or use a
    test number). A real iPhone uses the silent push.
 
-## 8. Make yourself the admin
+## 8. Make yourself the owner
+
+Everyone who signs up is a **viewer**. You become the **owner** once, then
+you promote other admins from inside the app.
 
 1. Run the app and create your account (any method).
 2. Pick **one** of the two methods:
 
-   **A — quickest (console, no code):** 🖐 Firebase → Authentication → Users →
+   **A: console (quickest, no code):** 🖐 Firebase → Authentication → Users →
    copy your **User UID**. Then Firestore → **Start collection** `admins` →
-   Document ID = *your UID* → add any field (e.g. `note: "owner"`) → Save.
+   Document ID = *your UID* → field `owner`, type **boolean**, value **true** → Save.
 
-   **B — custom claim (recommended long-term):**
+   **B: script (also sets the admin custom claim):**
    ```bash
    # Firebase → ⚙️ Project settings → Service accounts → Generate new private key
-   # Save it as tools/admin/service-account.json (git-ignored — never commit it)
+   # Save it as tools/admin/service-account.json (git-ignored, never commit it)
    cd tools/admin && npm install
    node set-admin.mjs ./service-account.json you@example.com
    ```
-3. **Sign out and back in** in the app → **Profile** shows an **Admin** badge
-   and an *Admin panel* entry (built in phase 4).
-
-The security rules accept either method.
+3. In the app: **Profile** shows **Admin**, and **Admin panel → Users** lists
+   everyone. Tap a user → **Make admin** / **Make viewer** / **Block**.
+   - The owner can't be demoted or blocked, and an admin can't remove their own role.
+   - Role changes apply instantly on the other person's phone.
+   - Blocked users only see "Account suspended", and Firestore refuses them all content.
 
 ## 9. Run on your iPhone
 
@@ -241,6 +245,11 @@ those streams. The server must send `Access-Control-Allow-Origin: *`.
 - [ ] Send notification → arrives on iPhone and Android (app closed); tapping it opens the stream
 - [ ] End live → banner disappears, video shows REPLAY
 - [ ] (Own server) an HLS stream plays and VR mode shows the split-screen
+- [ ] (Own server) the quality button shows "Auto · 4K"; picking 1080p switches within a few seconds
+- [ ] (Own server) airplane mode for 20 s mid-video → "Reconnecting…" → playback resumes on its own
+- [ ] A new account is a **viewer** (no Admin badge, no admin panel)
+- [ ] Admin → Users: make it admin → its Profile shows Admin within seconds; make it viewer again
+- [ ] Block it → it sees "Account suspended"; unblock → back to normal
 
 ## ✅ Phase 1 acceptance checklist
 

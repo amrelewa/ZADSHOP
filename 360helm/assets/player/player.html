@@ -153,27 +153,110 @@
     }
   }
 
-  function loadStream(url, stereo) {
-    S.mode = 'stream'; S.stereo = stereo || 'mono';
+  // ------------------------------------------------------------ adaptive streaming
+  // Largest frame this phone can draw (8K frames don't fit on many GPUs).
+  function maxTextureSize() {
+    try { return gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096; } catch (e) { return 4096; }
+  }
+
+  function reportLevels() {
+    if (!hls) return;
+    bridge('levels', {
+      levels: hls.levels.map(function (l, i) {
+        return { index: i, width: l.width, height: l.height, bitrate: l.bitrate, playable: i <= capIndex() };
+      }),
+      current: hls.currentLevel,
+      auto: hls.autoLevelEnabled,
+      bandwidth: Math.round(hls.bandwidthEstimate || 0)
+    });
+  }
+
+  // Highest rendition whose width fits the GPU texture limit.
+  function capIndex() {
+    var max = maxTextureSize(), cap = 0;
+    hls.levels.forEach(function (l, i) { if (!l.width || l.width <= max) cap = Math.max(cap, i); });
+    return cap;
+  }
+
+  var retry = { count: 0, timer: 0 };
+  function scheduleRecovery(fn) {
+    clearTimeout(retry.timer);
+    var delay = Math.min(30000, 1000 * Math.pow(2, retry.count++)); // 1s, 2s, 4s … 30s
+    bridge('state', { state: 'reconnecting' });
+    retry.timer = setTimeout(fn, delay);
+  }
+
+  function loadStream(url, stereo, isLive) {
+    S.mode = 'stream'; S.stereo = stereo || 'mono'; S.live = !!isLive;
     if (!initGL()) return;
     source = video;
     ['playing', 'pause', 'waiting', 'ended'].forEach(function (ev) {
       video.addEventListener(ev, function () {
+        if (ev === 'playing') retry.count = 0;
         bridge('state', { state: { playing: 'playing', pause: 'paused', waiting: 'buffering', ended: 'ended' }[ev] });
       });
     });
     video.addEventListener('loadeddata', function () { bridge('ready'); }, { once: true });
-    video.addEventListener('error', function () { bridge('error', { message: 'media:' + (video.error && video.error.code) }); });
+
     var isHls = /\.m3u8(\?|$)/i.test(url);
-    if (isHls && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
-      hls = new Hls({ enableWorker: true, lowLatencyMode: true });
-      hls.on(Hls.Events.ERROR, function (_, d) { if (d.fatal) bridge('error', { message: 'hls:' + d.details }); });
+    // Prefer hls.js (Android, and iOS 17.1+ via ManagedMediaSource): it gives us
+    // quality control and recovery. Otherwise fall back to the native player,
+    // which also does adaptive bitrate on its own.
+    if (isHls && window.Hls && Hls.isSupported()) {
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: S.live,
+        startLevel: -1,                 // pick the first quality from measured bandwidth
+        abrEwmaDefaultEstimate: 4e6,    // assume ~4 Mbps until measured
+        capLevelToPlayerSize: false,    // 360 needs the full frame, not the screen size
+        maxBufferLength: S.live ? 12 : 30,      // seconds buffered ahead
+        maxMaxBufferLength: S.live ? 20 : 90,
+        maxBufferSize: 120 * 1000 * 1000,       // 4K segments are large
+        backBufferLength: 20,                    // free memory behind the playhead
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 10
+      });
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        hls.autoLevelCapping = capIndex();
+        reportLevels();
+        video.play().catch(function () { bridge('state', { state: 'paused' }); });
+      });
+      hls.on(Hls.Events.LEVEL_SWITCHED, reportLevels);
+      hls.on(Hls.Events.FRAG_LOADED, function () { retry.count = 0; });
+      hls.on(Hls.Events.ERROR, function (_, d) {
+        if (!d.fatal) return;
+        if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          scheduleRecovery(function () { hls.startLoad(); });        // network dropped: retry
+        } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          scheduleRecovery(function () { hls.recoverMediaError(); }); // decoder hiccup
+        } else {
+          bridge('error', { message: 'hls:' + d.details });
+        }
+      });
       hls.loadSource(url);
       hls.attachMedia(video);
     } else {
       video.src = url;
+      video.addEventListener('error', function () {
+        // Native player: reload at the same position after a pause.
+        var t = video.currentTime;
+        scheduleRecovery(function () { video.src = url; if (!S.live) video.currentTime = t; video.play().catch(function () {}); });
+      });
+      video.play().catch(function () { bridge('state', { state: 'paused' }); });
     }
-    video.play().catch(function () { bridge('state', { state: 'paused' }); });
+
+    // Stall watchdog: buffering for >12 s → nudge the loader.
+    var stalledSince = 0;
+    setInterval(function () {
+      var stalled = !video.paused && video.readyState < 3;
+      if (!stalled) { stalledSince = 0; return; }
+      if (!stalledSince) { stalledSince = Date.now(); return; }
+      if (Date.now() - stalledSince > 12000) {
+        stalledSince = Date.now();
+        if (hls) { hls.startLoad(); } else { video.load(); video.play().catch(function () {}); }
+      }
+    }, 2000);
+
     cancelAnimationFrame(raf); frame();
   }
 
@@ -199,6 +282,13 @@
       if (S.mode === 'youtube') pushYouTubeView();
     },
     setVr: function (on) { S.vr = !!on; },
+    // -1 = automatic (adaptive bitrate); otherwise a rendition index.
+    setQuality: function (index) {
+      if (!hls) return;
+      if (index < 0) { hls.currentLevel = -1; }
+      else { hls.nextLevel = Math.min(index, capIndex()); }  // smooth switch at next segment
+      reportLevels();
+    },
     play: function () { if (S.mode === 'youtube') { ytReady && yt.playVideo(); } else video.play(); },
     pause: function () { if (S.mode === 'youtube') { ytReady && yt.pauseVideo(); } else video.pause(); }
   };

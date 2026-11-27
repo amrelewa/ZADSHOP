@@ -22,6 +22,17 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // Set by an admin in Admin → Users. Blocked accounts see no content.
+    function isBlocked() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) && get(path).data.get('blocked', false) == true;
+    }
+
+    // Any signed-in, non-blocked user (admins are never blocked).
+    function canView() {
+      return signedIn() && (isAdmin() || !isBlocked());
+    }
+
     // Fields a user may write on their own profile. `isPremium` is managed by
     // the backend only (RevenueCat webhook, later).
     function profileKeys() {
@@ -41,32 +52,45 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(profileKeys())
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPremium', 'createdAt']);
 
+      // Admins may only (un)block, and never another admin.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'blockedAt'])
+        && !exists(/databases/$(database)/documents/admins/$(uid));
+
       allow delete: if isAdmin();
     }
 
-    // Admin allow-list. Readable by its owner (so the app can show the admin
-    // panel); writable only from the Firebase console / Admin SDK.
+    // Admin roles (Admin → Users). The owner's doc has `owner: true` and is
+    // created once in the Firebase console / tools/admin script.
     match /admins/{uid} {
-      allow read: if isOwner(uid);
-      allow write: if false;
+      allow read: if isOwner(uid) || isAdmin();
+      // Promote a registered user (can't create an owner from the app).
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['grantedBy', 'grantedAt'])
+        && exists(/databases/$(database)/documents/users/$(uid));
+      // Demote: never the owner, never yourself (no lock-out).
+      allow delete: if isAdmin()
+        && uid != request.auth.uid
+        && resource.data.get('owner', false) != true;
+      allow update: if false;
     }
 
     // ---------------------------------------------------------------- content
     match /categories/{categoryId} {
-      allow read: if signedIn();
+      allow read: if canView();
       allow write: if isAdmin();
     }
 
     match /videos/{videoId} {
       // Viewers only see published items. Queries must therefore filter on
       // `isPublished == true` (the app does), otherwise they're rejected.
-      allow read: if isAdmin() || (signedIn() && resource.data.isPublished == true);
+      allow read: if isAdmin() || (canView() && resource.data.isPublished == true);
       allow write: if isAdmin();
 
       // Live presence (viewer count): one doc per viewer, heartbeat only.
       match /viewers/{uid} {
         allow read: if signedIn();
-        allow create, update: if isOwner(uid)
+        allow create, update: if isOwner(uid) && canView()
           && request.resource.data.keys().hasOnly(['lastSeen'])
           && request.resource.data.lastSeen == request.time;
         allow delete: if isOwner(uid) || isAdmin();
@@ -75,7 +99,7 @@ service cloud.firestore {
 
     // Singleton config docs (reserved for future settings).
     match /app_config/{docId} {
-      allow read: if signedIn();
+      allow read: if canView();
       allow write: if isAdmin();
     }
 

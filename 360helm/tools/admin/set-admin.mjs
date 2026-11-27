@@ -1,4 +1,8 @@
-// Grants (or revokes) the 360HELM admin custom claim.
+// Makes an account the 360HELM OWNER (or revokes it):
+//   - sets the `admin` custom claim, and
+//   - creates admins/{uid} with owner: true (the owner can't be demoted or
+//     blocked from the app). Other admins are then promoted in the app:
+//     Admin panel → Users → Make admin.
 //
 //   cd tools/admin && npm install
 //   node set-admin.mjs ./service-account.json you@example.com          # grant
@@ -12,6 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { cert, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 
 const [keyPath, who, flag] = process.argv.slice(2);
 if (!keyPath || !who) {
@@ -32,6 +37,9 @@ const revoke = flag === '--revoke';
 const claims = { ...(user.customClaims ?? {}) };
 if (revoke) delete claims.admin; else claims.admin = true;
 await auth.setCustomUserClaims(user.uid, claims);
+const roleDoc = getFirestore().collection('admins').doc(user.uid);
+if (revoke) await roleDoc.delete();
+else await roleDoc.set({ owner: true, grantedAt: FieldValue.serverTimestamp() });
 
-console.log(`${revoke ? 'Revoked' : 'Granted'} admin for ${user.email ?? user.phoneNumber} (uid ${user.uid}).`);
+console.log(`${revoke ? 'Revoked' : 'Granted'} owner/admin for ${user.email ?? user.phoneNumber} (uid ${user.uid}).`);
 console.log('Sign out and back in on the device to refresh the token.');

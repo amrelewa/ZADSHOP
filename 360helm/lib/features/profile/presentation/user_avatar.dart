@@ -19,7 +19,8 @@ class UserAvatar extends StatelessWidget {
         radius: radius,
         backgroundColor: AppColors.surfaceHigh,
         foregroundImage: photoUrl == null ? null : NetworkImage(photoUrl!),
-        child: Text(initial, style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700)),
+        child: Text(initial,
+            style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
       ),
     );
   }

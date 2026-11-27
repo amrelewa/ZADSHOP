@@ -153,6 +153,56 @@ class _PlayerState extends ConsumerState<_Player> {
     if (on) context.showSnack(context.l10n.vrHint);
   }
 
+  void _showQuality() {
+    final l = context.l10n;
+    if (_v.source is YouTubeSource || _c.qualities.isEmpty) {
+      context.showSnack(l.qualityYoutube);
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (sheet) => ListenableBuilder(
+        listenable: _c,
+        builder: (_, _) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(l.quality, style: Theme.of(context).textTheme.titleMedium),
+              ),
+              RadioGroup<int>(
+                groupValue: _c.autoQuality ? -1 : _c.requestedQuality,
+                onChanged: (v) {
+                  _c.selectQuality(v ?? -1);
+                  Navigator.pop(sheet);
+                },
+                child: Column(children: [
+                  RadioListTile<int>(
+                    key: const Key('quality_auto'),
+                    value: -1,
+                    title: Text(_c.currentLevel == null ? l.qualityAuto : '${l.qualityAuto} · ${_c.currentLevel!.label}'),
+                    subtitle: Text(l.qualityAutoHint),
+                  ),
+                  for (final q in _c.qualities.reversed)
+                    RadioListTile<int>(
+                      key: Key('quality_${q.index}'),
+                      value: q.index,
+                      enabled: q.playable,
+                      title: Text(q.label),
+                      subtitle: Text(q.playable ? q.mbps : l.qualityTooHigh),
+                    ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _close() {
     if (context.canPop()) {
       context.pop();
@@ -221,7 +271,17 @@ class _PlayerState extends ConsumerState<_Player> {
             ),
 
           if (_c.buffering && _c.status == PlayerStatus.ready)
-            const IgnorePointer(child: Center(child: CircularProgressIndicator(color: Colors.white70))),
+            IgnorePointer(
+              child: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CircularProgressIndicator(color: Colors.white70),
+                  if (_c.reconnecting) ...[
+                    const SizedBox(height: 12),
+                    Text(l.reconnecting, key: const Key('reconnecting'), style: const TextStyle(color: Colors.white)),
+                  ],
+                ]),
+              ),
+            ),
 
           // First-seconds hint.
           IgnorePointer(
@@ -310,6 +370,17 @@ class _PlayerState extends ConsumerState<_Player> {
                       end: 12,
                       bottom: 12,
                       child: Row(children: [
+                        if (_v.source is! PanoramaImageSource) ...[
+                          _QualityButton(
+                            controller: _c,
+                            youtube: _v.source is YouTubeSource,
+                            onTap: () {
+                              _scheduleHide();
+                              _showQuality();
+                            },
+                          ),
+                          const SizedBox(width: 10),
+                        ],
                         _Tool(
                           key: const Key('btn_recenter'),
                           icon: Icons.center_focus_strong_rounded,
@@ -344,6 +415,38 @@ class _PlayerState extends ConsumerState<_Player> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Auto · 4K" style pill that opens the quality sheet.
+class _QualityButton extends StatelessWidget {
+  const _QualityButton({required this.controller, required this.youtube, required this.onTap});
+  final PlayerViewController controller;
+  final bool youtube;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final level = controller.currentLevel?.label;
+    final text = controller.autoQuality ? (level == null ? l.qualityAuto : '${l.qualityAuto} · $level') : (level ?? l.quality);
+    return Material(
+      color: const Color(0x99000000),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        key: const Key('btn_quality'),
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.high_quality_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 6),
+            Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ]),
+        ),
       ),
     );
   }

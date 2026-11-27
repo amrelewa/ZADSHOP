@@ -168,6 +168,27 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  @override
+  Stream<bool> watchIsAdmin() async* {
+    final user = _auth.currentUser;
+    if (user == null) {
+      yield false;
+      return;
+    }
+    try {
+      final token = await user.getIdTokenResult();
+      if (token.claims?['admin'] == true) {
+        yield true;
+        return;
+      }
+    } catch (_) {}
+    try {
+      yield* _db.collection('admins').doc(user.uid).snapshots().map((d) => d.exists);
+    } catch (_) {
+      yield false;
+    }
+  }
+
   // ---------------------------------------------------------------- profile
 
   @override

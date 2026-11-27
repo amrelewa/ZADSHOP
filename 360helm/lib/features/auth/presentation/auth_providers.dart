@@ -22,12 +22,16 @@ final authStateProvider = StreamProvider<AppUser?>((ref) => ref.watch(authReposi
 /// rebuilding when their display name changes.
 final currentUidProvider = Provider<String?>((ref) => ref.watch(authStateProvider).value?.uid);
 
-/// Whether the signed-in user is the 360HELM admin.
-final isAdminProvider = FutureProvider<bool>((ref) async {
+/// Whether the signed-in user is an admin. Live: flips as soon as the owner
+/// grants or revokes the role in Admin → Users.
+final isAdminProvider = StreamProvider<bool>((ref) {
   final uid = ref.watch(currentUidProvider);
-  if (uid == null) return false;
-  return ref.watch(authRepositoryProvider).isAdmin();
+  if (uid == null) return Stream.value(false);
+  return ref.watch(authRepositoryProvider).watchIsAdmin();
 });
+
+/// True when an admin has blocked this account.
+final isBlockedProvider = Provider<bool>((ref) => ref.watch(userProfileProvider).value?.blocked ?? false);
 
 final userProfileProvider = StreamProvider<UserProfile?>((ref) {
   final uid = ref.watch(currentUidProvider);

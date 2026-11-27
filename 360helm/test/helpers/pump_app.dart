@@ -8,23 +8,26 @@ import 'package:helm360/demo/demo_catalog.dart';
 import 'package:helm360/features/admin/presentation/admin_providers.dart';
 import 'package:helm360/features/auth/presentation/auth_providers.dart';
 import 'package:helm360/features/catalog/domain/video.dart';
+import 'package:helm360/features/catalog/domain/video_source.dart';
 import 'package:helm360/features/catalog/presentation/catalog_providers.dart';
 import 'package:helm360/features/live/data/push_notifications.dart';
 import 'package:helm360/features/live/presentation/push_binder.dart';
 import 'package:helm360/features/player/data/motion_tracker.dart';
 import 'package:helm360/features/player/domain/player_view_controller.dart';
 import 'package:helm360/features/player/presentation/player_surface.dart';
+import 'package:helm360/features/profile/domain/user_profile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_auth_repository.dart';
 
 /// Stand-in renderer: reports "ready" and shows where the viewer looks.
-Widget fakeSurface(Video video, PlayerViewController c) => _FakeSurface(c);
+Widget fakeSurface(Video video, PlayerViewController c) => _FakeSurface(c, adaptive: video.source is StreamSource);
 
 class _FakeSurface extends StatefulWidget {
-  const _FakeSurface(this.c);
+  const _FakeSurface(this.c, {this.adaptive = false});
   final PlayerViewController c;
+  final bool adaptive;
   @override
   State<_FakeSurface> createState() => _FakeSurfaceState();
 }
@@ -33,7 +36,17 @@ class _FakeSurfaceState extends State<_FakeSurface> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.c.reportStatus(PlayerStatus.ready, playing: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.c.reportStatus(PlayerStatus.ready, playing: true);
+      if (widget.adaptive) {
+        // Like hls.js: lowest → highest; 8K too big for this "phone".
+        widget.c.reportQualities(const [
+          QualityLevel(index: 0, width: 1920, height: 960, bitrate: 6000000),
+          QualityLevel(index: 1, width: 3840, height: 1920, bitrate: 20000000),
+          QualityLevel(index: 2, width: 7680, height: 3840, bitrate: 60000000, playable: false),
+        ], current: 1, auto: true);
+      }
+    });
   }
 
   @override
@@ -42,7 +55,8 @@ class _FakeSurfaceState extends State<_FakeSurface> {
         builder: (_, _) => ColoredBox(
           color: Colors.black,
           child: Center(
-            child: Text('view ${widget.c.yaw.round()} ${widget.c.pitch.round()} vr=${widget.c.vrEnabled}',
+            child: Text(
+                'view ${widget.c.yaw.round()} ${widget.c.pitch.round()} vr=${widget.c.vrEnabled} q=${widget.c.requestedQuality}',
                 key: const Key('fake_view')),
           ),
         ),
@@ -63,6 +77,7 @@ Future<void> pumpHelmApp(
   DemoCatalog? catalog,
   MotionTracker? motion,
   bool realPlayer = false,
+  bool blocked = false,
 }) async {
   final store = catalog ?? DemoCatalog();
   // Phone-sized screen (iPhone 14: 390x844 logical px).
@@ -79,9 +94,12 @@ Future<void> pumpHelmApp(
         sharedPreferencesProvider.overrideWithValue(sp),
         authRepositoryProvider.overrideWithValue(auth),
         // Firestore is not available in tests.
-        userProfileProvider.overrideWith((ref) => Stream.value(null)),
+        userProfileProvider.overrideWith(
+          (ref) => Stream.value(blocked ? UserProfile(uid: auth.currentUser?.uid ?? 'x', blocked: true) : null),
+        ),
         catalogRepositoryProvider.overrideWithValue(store),
         adminRepositoryProvider.overrideWithValue(store),
+        usersRepositoryProvider.overrideWithValue(store),
         presenceRepositoryProvider.overrideWithValue(store),
         pushNotificationsProvider.overrideWithValue(NoopPushNotifications()),
         playerSurfaceBuilderProvider.overrideWithValue(realPlayer ? defaultPlayerSurface : fakeSurface),

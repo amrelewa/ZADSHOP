@@ -35,6 +35,7 @@ class _WebViewPlayerSurfaceState extends State<WebViewPlayerSurface> {
   String _lastView = '';
   bool? _lastVr;
   bool? _lastPlaying;
+  int _lastQuality = -1;
 
   PlayerViewController get _c => widget.controller;
 
@@ -80,8 +81,8 @@ class _WebViewPlayerSurfaceState extends State<WebViewPlayerSurface> {
     final v = widget.video;
     final call = switch (v.source) {
       YouTubeSource s => 'helm.loadYouTube(${jsonEncode(s.videoId)})',
-      StreamSource s => 'helm.loadStream(${jsonEncode(s.url)}, ${jsonEncode(v.stereo.name)})',
-      MuxSource s => 'helm.loadStream(${jsonEncode(s.url)}, ${jsonEncode(v.stereo.name)})',
+      StreamSource s => 'helm.loadStream(${jsonEncode(s.url)}, ${jsonEncode(v.stereo.name)}, ${v.isLiveNow})',
+      MuxSource s => 'helm.loadStream(${jsonEncode(s.url)}, ${jsonEncode(v.stereo.name)}, ${v.isLiveNow})',
       PanoramaImageSource s => 'helm.loadImage(${jsonEncode(s.url)}, ${jsonEncode(v.stereo.name)})',
     };
     _web.runJavaScript(call);
@@ -105,10 +106,23 @@ class _WebViewPlayerSurfaceState extends State<WebViewPlayerSurface> {
         _c.reportStatus(
           _c.status == PlayerStatus.error ? PlayerStatus.error : PlayerStatus.ready,
           error: _c.error,
-          playing: s == 'playing' || s == 'buffering',
-          buffering: s == 'buffering' || s == 'loading',
+          playing: s == 'playing' || s == 'buffering' || s == 'reconnecting',
+          buffering: s == 'buffering' || s == 'loading' || s == 'reconnecting',
+          reconnecting: s == 'reconnecting',
         );
         _lastPlaying = _c.playing;
+      case 'levels':
+        final levels = [
+          for (final l in (m['levels'] as List).cast<Map<String, dynamic>>())
+            QualityLevel(
+              index: (l['index'] as num).toInt(),
+              width: (l['width'] as num?)?.toInt() ?? 0,
+              height: (l['height'] as num?)?.toInt() ?? 0,
+              bitrate: (l['bitrate'] as num?)?.toInt() ?? 0,
+              playable: l['playable'] != false,
+            ),
+        ];
+        _c.reportQualities(levels, current: (m['current'] as num?)?.toInt() ?? -1, auto: m['auto'] == true);
       case 'error':
         debugPrint('player error: ${m['message']}');
         _c.reportStatus(PlayerStatus.error, error: '${m['message']}');
@@ -131,6 +145,10 @@ class _WebViewPlayerSurfaceState extends State<WebViewPlayerSurface> {
       if (_c.vrEnabled != _lastVr) {
         js.write('helm.setVr(${_c.vrEnabled});');
         _lastVr = _c.vrEnabled;
+      }
+      if (_c.requestedQuality != _lastQuality) {
+        js.write('helm.setQuality(${_c.requestedQuality});');
+        _lastQuality = _c.requestedQuality;
       }
       if (_lastPlaying != null && _c.playing != _lastPlaying) {
         js.write(_c.playing ? 'helm.play();' : 'helm.pause();');

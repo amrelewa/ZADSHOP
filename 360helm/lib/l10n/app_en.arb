@@ -242,5 +242,88 @@
   "uploadFailed": "Image upload failed",
   "liveVideos": "Live videos",
   "noLiveVideos": "No live videos yet. Create one in Content with type Live.",
-  "notificationsTitle": "Live notifications"
+  "notificationsTitle": "Live notifications",
+  "users": "Users",
+  "usersTotal": "{count} users",
+  "@usersTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newThisWeek": "{count} new this week",
+  "@newThisWeek": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterAll": "All",
+  "filterAdmins": "Admins",
+  "filterViewers": "Viewers",
+  "filterBlocked": "Blocked",
+  "searchUsers": "Search by name, email or phone",
+  "owner": "Owner",
+  "you": "You",
+  "joinedOn": "Joined {date}",
+  "@joinedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lastSignIn": "Last sign-in {date}",
+  "@lastSignIn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "signInMethod": "Signed in with",
+  "role": "Role",
+  "makeAdmin": "Make admin",
+  "removeAdmin": "Make viewer",
+  "makeAdminConfirm": "Give {name} full admin access? They'll be able to publish, go live and manage users.",
+  "@makeAdminConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeAdminConfirm": "Make {name} a viewer again?",
+  "@removeAdminConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "block": "Block",
+  "unblock": "Unblock",
+  "blockConfirm": "Block {name}? They won't be able to watch anything until you unblock them.",
+  "@blockConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerProtected": "The owner's access can't be changed.",
+  "cantChangeSelf": "You can't remove your own admin role.",
+  "demoteToBlock": "Make them a viewer first to block them.",
+  "roleUpdated": "Updated",
+  "noUsersFound": "No users found",
+  "blockedTitle": "Account suspended",
+  "blockedBody": "Your account has been suspended. If you think this is a mistake, contact 360HELM.",
+  "quality": "Quality",
+  "qualityAuto": "Auto",
+  "qualityAutoHint": "Best quality for your connection; changes automatically to avoid stalls",
+  "qualityYoutube": "YouTube picks the best quality for your connection automatically.",
+  "qualityTooHigh": "Not supported on this phone",
+  "reconnecting": "Reconnecting…"
 }

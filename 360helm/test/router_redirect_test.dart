@@ -25,4 +25,14 @@ void main() {
     expect(go(Routes.splash, signedIn: true, seen: false), Routes.home);
   });
   test('signed in can browse', () => expect(go(Routes.profile, signedIn: true), isNull));
+  test('admin panel only for admins', () {
+    expect(resolveRedirect(location: Routes.admin, splashDone: true, authLoading: false, signedIn: true, onboardingSeen: true), Routes.home);
+    expect(resolveRedirect(location: Routes.admin, splashDone: true, authLoading: false, signedIn: true, onboardingSeen: true, isAdmin: true), isNull);
+  });
+  test('blocked users only see the suspended screen', () {
+    String? r(String loc, bool b) => resolveRedirect(location: loc, splashDone: true, authLoading: false, signedIn: true, onboardingSeen: true, blocked: b);
+    expect(r(Routes.home, true), Routes.blocked);
+    expect(r(Routes.blocked, true), isNull);
+    expect(r(Routes.blocked, false), Routes.home);
+  });
 }

@@ -15,6 +15,7 @@ import '../../catalog/presentation/widgets/video_thumb.dart';
 import 'admin_providers.dart';
 import 'admin_widgets.dart';
 import 'category_form_screen.dart';
+import 'users_tab.dart';
 import 'video_form_screen.dart';
 
 /// Admin panel: Content · Categories · Live. Only reachable by the admin
@@ -28,7 +29,7 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this)
+  late final TabController _tabs = TabController(length: 4, vsync: this)
     ..addListener(() => setState(() {}));
 
   @override
@@ -71,6 +72,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
         title: Text(l.adminPanel),
         bottom: TabBar(
           controller: _tabs,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           indicatorColor: AppColors.primary,
           labelColor: AppColors.primary,
           tabs: [
@@ -80,13 +83,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
             ),
             Tab(text: l.categories, icon: const Icon(Icons.category_outlined)),
             Tab(text: l.liveControl, icon: const Icon(Icons.sensors_rounded)),
+            Tab(text: l.users, icon: const Icon(Icons.group_outlined)),
           ],
         ),
       ),
       floatingActionButton: fab,
       body: TabBarView(
         controller: _tabs,
-        children: const [_ContentTab(), _CategoriesTab(), _LiveTab()],
+        children: const [_ContentTab(), _CategoriesTab(), _LiveTab(), UsersTab()],
       ),
     );
   }

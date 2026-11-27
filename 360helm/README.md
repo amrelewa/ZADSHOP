@@ -23,6 +23,7 @@ yet" screen. Follow **[docs/SETUP.md](docs/SETUP.md)**.
 - [docs/SETUP.md](docs/SETUP.md): Firebase, Google, Apple and phone auth, admin account, acceptance checklist
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): Firestore collections, video-source abstraction, premium plan
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): folder structure, layers, testing, roadmap
+- [docs/STREAMING_AND_SECURITY.md](docs/STREAMING_AND_SECURITY.md) (in Arabic): recommendations for quality, buffering, YouTube vs. own server, security
 
 ## Brand
 

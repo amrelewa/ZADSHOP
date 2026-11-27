@@ -544,4 +544,123 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsTitle => 'Live notifications';
+
+  @override
+  String get users => 'Users';
+
+  @override
+  String usersTotal(int count) {
+    return '$count users';
+  }
+
+  @override
+  String newThisWeek(int count) {
+    return '$count new this week';
+  }
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get filterAdmins => 'Admins';
+
+  @override
+  String get filterViewers => 'Viewers';
+
+  @override
+  String get filterBlocked => 'Blocked';
+
+  @override
+  String get searchUsers => 'Search by name, email or phone';
+
+  @override
+  String get owner => 'Owner';
+
+  @override
+  String get you => 'You';
+
+  @override
+  String joinedOn(String date) {
+    return 'Joined $date';
+  }
+
+  @override
+  String lastSignIn(String date) {
+    return 'Last sign-in $date';
+  }
+
+  @override
+  String get signInMethod => 'Signed in with';
+
+  @override
+  String get role => 'Role';
+
+  @override
+  String get makeAdmin => 'Make admin';
+
+  @override
+  String get removeAdmin => 'Make viewer';
+
+  @override
+  String makeAdminConfirm(String name) {
+    return 'Give $name full admin access? They\'ll be able to publish, go live and manage users.';
+  }
+
+  @override
+  String removeAdminConfirm(String name) {
+    return 'Make $name a viewer again?';
+  }
+
+  @override
+  String get block => 'Block';
+
+  @override
+  String get unblock => 'Unblock';
+
+  @override
+  String blockConfirm(String name) {
+    return 'Block $name? They won\'t be able to watch anything until you unblock them.';
+  }
+
+  @override
+  String get ownerProtected => 'The owner\'s access can\'t be changed.';
+
+  @override
+  String get cantChangeSelf => 'You can\'t remove your own admin role.';
+
+  @override
+  String get demoteToBlock => 'Make them a viewer first to block them.';
+
+  @override
+  String get roleUpdated => 'Updated';
+
+  @override
+  String get noUsersFound => 'No users found';
+
+  @override
+  String get blockedTitle => 'Account suspended';
+
+  @override
+  String get blockedBody =>
+      'Your account has been suspended. If you think this is a mistake, contact 360HELM.';
+
+  @override
+  String get quality => 'Quality';
+
+  @override
+  String get qualityAuto => 'Auto';
+
+  @override
+  String get qualityAutoHint =>
+      'Best quality for your connection; changes automatically to avoid stalls';
+
+  @override
+  String get qualityYoutube =>
+      'YouTube picks the best quality for your connection automatically.';
+
+  @override
+  String get qualityTooHigh => 'Not supported on this phone';
+
+  @override
+  String get reconnecting => 'Reconnecting…';
 }

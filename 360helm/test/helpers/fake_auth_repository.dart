@@ -63,6 +63,9 @@ class FakeAuthRepository implements AuthRepository {
   Future<bool> isAdmin() async => admin;
 
   @override
+  Stream<bool> watchIsAdmin() => Stream.value(admin);
+
+  @override
   Future<void> updateProfile({String? displayName, String? photoUrl}) async {}
 
   @override

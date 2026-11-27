@@ -25,8 +25,12 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        authRepositoryProvider.overrideWithValue(DemoAuthRepository()),
-        userProfileProvider.overrideWith((ref) => Stream.value(null)),
+        authRepositoryProvider.overrideWithValue(DemoAuthRepository(catalog)),
+        userProfileProvider.overrideWith((ref) {
+          final uid = ref.watch(currentUidProvider);
+          return uid == null ? Stream.value(null) : catalog.watchProfile(uid);
+        }),
+        usersRepositoryProvider.overrideWithValue(catalog),
         catalogRepositoryProvider.overrideWithValue(catalog),
         adminRepositoryProvider.overrideWithValue(catalog),
         presenceRepositoryProvider.overrideWithValue(catalog),
@@ -85,7 +89,7 @@ class _DemoPill extends StatelessWidget {
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           child: Text(
-            'DEMO · SMS code ${DemoAuthRepository.demoCode}',
+            'DEMO · Google = owner · SMS ${DemoAuthRepository.demoCode}',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 10, letterSpacing: 0.5, decoration: TextDecoration.none),
           ),
         ),

@@ -4,14 +4,17 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../features/admin/domain/admin_repository.dart';
+import '../features/admin/domain/managed_user.dart';
+import '../features/admin/domain/users_repository.dart';
 import '../features/catalog/domain/catalog_repository.dart';
 import '../features/catalog/domain/category.dart';
 import '../features/catalog/domain/video.dart';
 import '../features/catalog/domain/video_source.dart';
+import '../features/profile/domain/user_profile.dart';
 
 /// In-memory catalog + admin + presence for the web preview and tests.
 /// Every change is visible immediately to every screen, like Firestore.
-class DemoCatalog implements CatalogRepository, AdminRepository, PresenceRepository {
+class DemoCatalog implements CatalogRepository, AdminRepository, PresenceRepository, UsersRepository {
   DemoCatalog({bool seed = true}) {
     if (seed) _seed();
   }
@@ -157,8 +160,98 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
     yield* Stream<int>.periodic(const Duration(seconds: 5), (_) => n = math.max(1, n + rnd.nextInt(60) - 25));
   }
 
+  // ------------------------------------------------------------ users & roles
+  static const ownerUid = 'owner';
+  final _users = <String, ManagedUser>{};
+  final _users$ = StreamController<void>.broadcast();
+
+  void _emitUsers() => _users$.add(null);
+
+  /// Called by DemoAuthRepository on every sign-in. New users are viewers.
+  void registerUser(ManagedUser u) {
+    final existing = _users[u.uid];
+    _users[u.uid] = existing == null
+        ? u
+        : ManagedUser(
+            uid: u.uid,
+            displayName: u.displayName ?? existing.displayName,
+            email: u.email ?? existing.email,
+            phoneNumber: u.phoneNumber ?? existing.phoneNumber,
+            providers: u.providers,
+            createdAt: existing.createdAt,
+            lastLoginAt: DateTime.now(),
+            isAdmin: existing.isAdmin,
+            isOwner: existing.isOwner,
+            blocked: existing.blocked,
+          );
+    _emitUsers();
+  }
+
+  List<ManagedUser> _userList() =>
+      _users.values.toList()..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+
+  @override
+  Stream<List<ManagedUser>> watchUsers() => _watch(_userList, _users$.stream.map((_) => _userList()));
+
+  Stream<bool> watchIsAdmin(String uid) =>
+      _watch(() => _users[uid]?.isAdmin ?? false, _users$.stream.map((_) => _users[uid]?.isAdmin ?? false)).distinct();
+
+  Stream<UserProfile?> watchProfile(String uid) {
+    UserProfile? p() {
+      final u = _users[uid];
+      return u == null
+          ? null
+          : UserProfile(uid: uid, displayName: u.displayName, email: u.email, phoneNumber: u.phoneNumber, blocked: u.blocked);
+    }
+
+    return _watch(p, _users$.stream.map((_) => p()));
+  }
+
+  @override
+  Future<void> setAdmin(String uid, {required bool admin}) async {
+    final u = _users[uid];
+    if (u == null || u.isOwner) throw StateError('not allowed');
+    _users[uid] = u.copyWith(isAdmin: admin, blocked: admin ? false : null);
+    _emitUsers();
+  }
+
+  @override
+  Future<void> setBlocked(String uid, {required bool blocked}) async {
+    final u = _users[uid];
+    if (u == null || u.isAdmin) throw StateError('not allowed');
+    _users[uid] = u.copyWith(blocked: blocked);
+    _emitUsers();
+  }
+
   // ------------------------------------------------------------ seed data
   void _seed() {
+    final now = DateTime.now();
+    ManagedUser user(String uid, String name, String contact, int daysAgo, List<String> providers,
+            {bool admin = false, bool owner = false, bool blocked = false}) =>
+        ManagedUser(
+          uid: uid,
+          displayName: name,
+          email: contact.contains('@') ? contact : null,
+          phoneNumber: contact.startsWith('+') ? contact : null,
+          providers: providers,
+          createdAt: now.subtract(Duration(days: daysAgo, hours: 3)),
+          lastLoginAt: now.subtract(Duration(hours: daysAgo * 5 + 1)),
+          isAdmin: admin,
+          isOwner: owner,
+          blocked: blocked,
+        );
+    for (final u in [
+      user(ownerUid, 'Owner', 'owner@360helm.com', 60, ['google.com'], admin: true, owner: true),
+      user('u_sara', 'Sara M.', 'sara@example.com', 1, ['password']),
+      user('u_omar', 'Omar K.', '+971500000001', 2, ['phone']),
+      user('u_lina', 'Lina A.', 'lina@example.com', 4, ['apple.com']),
+      user('u_youssef', 'Youssef H.', 'youssef@example.com', 9, ['google.com']),
+      user('u_nour', 'Nour E.', '+201000000002', 15, ['phone'], blocked: true),
+      user('u_karim', 'Karim S.', 'karim@example.com', 30, ['password'], admin: true),
+    ]) {
+      _users[u.uid] = u;
+    }
+
     const cats = [
       Category(id: 'concerts', nameEn: 'Concerts', nameAr: 'حفلات', icon: 'music', order: 0),
       Category(id: 'cars', nameEn: 'Cars', nameAr: 'سيارات', icon: 'car', order: 1),
@@ -166,7 +259,6 @@ class DemoCatalog implements CatalogRepository, AdminRepository, PresenceReposit
       Category(id: 'work', nameEn: 'Work', nameAr: 'العمل', icon: 'construction', order: 3),
     ];
     _categories.addAll(cats);
-    final now = DateTime.now();
     Video v(String id, String cat, String pano, String thumb, String en, String ar, String desc, String descAr,
             {VideoType type = VideoType.recorded,
             VideoStatus status = VideoStatus.ready,
