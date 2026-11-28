@@ -1,0 +1,108 @@
+package com.zad.ex2voice.car
+
+/**
+ * ALL vehicle property IDs and area IDs live here. Edit this file to adjust.
+ *
+ * Safety model: [CarBridge] refuses any property ID that is not in [ALLOWED_IDS].
+ * Nothing outside this list is ever read or written. That covers the "never touch
+ * FACTORY_RESET / UPGRADE / OTA / ATE_ / ENGINE_FORBID / ANTITHEFT / MCU_BLE_*" rule:
+ * those IDs are simply not in the list, and CarBridge never enumerates property values.
+ */
+object CarProps {
+
+    /** Phase 1: the app only reads. setProperty is not implemented at all yet. */
+    const val READ_ONLY = true
+
+    // ---------------- Areas ----------------
+    const val AREA_GLOBAL = 0
+    const val AREA_HVAC_ALL = 0x4B        // 75 — HVAC power / fan / AC / auto / recirc
+    const val AREA_TEMP_LEFT = 0x1F       // 31 — driver temp zone
+    const val AREA_TEMP_RIGHT = 0x2C      // 44 — passenger temp zone
+
+    const val AREA_WIN_FL = 0x10
+    const val AREA_WIN_FR = 0x40
+    const val AREA_WIN_RL = 0x100
+    const val AREA_WIN_RR = 0x400
+    val WINDOW_AREAS = intArrayOf(AREA_WIN_FL, AREA_WIN_FR, AREA_WIN_RL, AREA_WIN_RR)
+
+    // ---------------- READ (live display) ----------------
+    const val EV_BATTERY_LEVEL = 0x11600309          // float %
+    const val RANGE_REMAINING = 0x11400308           // int km
+    const val ENV_OUTSIDE_TEMPERATURE = 0x11600703   // float °C
+    const val DOOR_LOCK_STATE = 0x214020BC           // int (vendor, global)
+    const val DOOR_LOCK = 0x264020AA                 // int, door areas (read now, write later — parked only)
+    const val WINDOW_POS = 0x234020AB                // int 0..100 per window
+
+    // ---------------- READ + WRITE later (climate) ----------------
+    const val HVAC_POWER_ON = 0x2140102E
+    const val HVAC_AC_ON = 0x21401023
+    const val ZONED_TEMP_SETPOINT = 0x15600503       // float 16..32, areas 0x1F / 0x2C
+    const val ZONED_FAN_SPEED_SETPOINT = 0x15400500  // int 1..7, area 0x4B
+    const val HVAC_AUTO_ON = 0x21401027
+    const val HVAC_RECIRC_ON = 0x21401026
+
+    // ---------------- Parked gating (read) ----------------
+    const val PARKING_BRAKE_ON = 0x2140800C
+    const val GEAR_SELECTION = 0x2140800F
+
+    // ---------------- WRITE later (not used in phase 1) ----------------
+    const val WINDOW_MOVE = 0x13400BC1
+    const val LOCK_TRUNK = 0x2140A240
+    const val TBOX_AC_POWER_REQ = 0x2140A337
+    const val TBOX_AC_TEMP_REQ = 0x2140A338
+    const val TBOX_ALL_DOOR_LOCK = 0x2140A325
+
+    const val TEMP_MIN = 16f
+    const val TEMP_MAX = 32f
+    const val FAN_MIN = 1
+    const val FAN_MAX = 7
+
+    /**
+     * What phase 1 reads. `areas = null` means "use the areas the car reports in the
+     * property config, or 0 if none". If a listed area fails, CarBridge also tries the
+     * config's areas and shows which one worked in the Diagnostics panel.
+     */
+    val READ_SPECS: List<PropSpec> = listOf(
+        PropSpec("battery", EV_BATTERY_LEVEL, intArrayOf(AREA_GLOBAL), "Battery %"),
+        PropSpec("range", RANGE_REMAINING, intArrayOf(AREA_GLOBAL), "Range km"),
+        PropSpec("outsideTemp", ENV_OUTSIDE_TEMPERATURE, intArrayOf(AREA_GLOBAL), "Outside temp"),
+        PropSpec("doorLockState", DOOR_LOCK_STATE, intArrayOf(AREA_GLOBAL), "Door lock state"),
+        PropSpec("doorLock", DOOR_LOCK, null, "Door lock (per door)"),
+        PropSpec("windowPos", WINDOW_POS, WINDOW_AREAS, "Window position"),
+        PropSpec("hvacPower", HVAC_POWER_ON, intArrayOf(AREA_HVAC_ALL), "HVAC power"),
+        PropSpec("acOn", HVAC_AC_ON, intArrayOf(AREA_HVAC_ALL), "A/C compressor"),
+        PropSpec("tempSet", ZONED_TEMP_SETPOINT, intArrayOf(AREA_TEMP_LEFT, AREA_TEMP_RIGHT), "Set temp"),
+        PropSpec("fan", ZONED_FAN_SPEED_SETPOINT, intArrayOf(AREA_HVAC_ALL), "Fan speed"),
+        PropSpec("auto", HVAC_AUTO_ON, intArrayOf(AREA_HVAC_ALL), "HVAC auto"),
+        PropSpec("recirc", HVAC_RECIRC_ON, intArrayOf(AREA_HVAC_ALL), "Recirculation"),
+        PropSpec("parkingBrake", PARKING_BRAKE_ON, intArrayOf(AREA_GLOBAL), "Parking brake"),
+        PropSpec("gear", GEAR_SELECTION, intArrayOf(AREA_GLOBAL), "Gear"),
+    )
+
+    /** Whitelist. CarBridge throws if asked for anything else. */
+    val ALLOWED_IDS: Set<Int> = READ_SPECS.map { it.id }.toSet() + setOf(
+        WINDOW_MOVE, LOCK_TRUNK, TBOX_AC_POWER_REQ, TBOX_AC_TEMP_REQ, TBOX_ALL_DOOR_LOCK,
+    )
+
+    /** Value type is encoded in bits 16..23 of a VHAL property ID. */
+    fun valueClass(propId: Int): Class<*> = when (propId and 0x00FF0000) {
+        0x00100000 -> String::class.java
+        0x00200000 -> java.lang.Boolean::class.java
+        0x00400000 -> java.lang.Integer::class.java
+        0x00410000 -> Array<Int>::class.java
+        0x00500000 -> java.lang.Long::class.java
+        0x00510000 -> Array<Long>::class.java
+        0x00600000 -> java.lang.Float::class.java
+        0x00610000 -> Array<Float>::class.java
+        else -> Any::class.java
+    }
+
+    fun hex(v: Int): String = "0x" + Integer.toHexString(v).uppercase()
+}
+
+class PropSpec(
+    val key: String,
+    val id: Int,
+    val areas: IntArray?,
+    val label: String,
+)

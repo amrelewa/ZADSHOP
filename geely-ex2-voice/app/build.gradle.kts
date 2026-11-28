@@ -1,0 +1,63 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Platform signing (AOSP test key). Created by tools/make_platform_keystore.sh.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val hasPlatformKey = keystoreProps.getProperty("storeFile")?.let { rootProject.file(it).exists() } == true
+
+android {
+    namespace = "com.zad.ex2voice"
+    compileSdk = 28
+
+    defaultConfig {
+        applicationId = "com.zad.ex2voice"
+        minSdk = 28
+        targetSdk = 28
+        versionCode = 1
+        versionName = "0.1-readonly"
+    }
+
+    signingConfigs {
+        if (hasPlatformKey) {
+            create("platform") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (hasPlatformKey) signingConfig = signingConfigs.getByName("platform")
+        }
+        release {
+            isMinifyEnabled = false
+            if (hasPlatformKey) signingConfig = signingConfigs.getByName("platform")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    lint {
+        abortOnError = false
+    }
+}
+
+if (!hasPlatformKey) {
+    logger.warn("⚠ keystore.properties / platform keystore not found — APK will be debug-signed and " +
+        "will NOT install as android.uid.system. Run tools/make_platform_keystore.sh first.")
+}

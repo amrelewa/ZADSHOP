@@ -1,0 +1,276 @@
+package com.zad.ex2voice.ui
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.zad.ex2voice.car.CarProps
+import com.zad.ex2voice.car.VehicleRepository
+import java.util.Locale
+
+/**
+ * Phase 1 — READ-ONLY dashboard.
+ * Left/right columns of live tiles, avatar placeholder + mic button in the middle,
+ * and a Diagnostics panel that shows the raw value / area / config of every property
+ * so the IDs and areas in CarProps can be verified on the real car.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var repo: VehicleRepository
+    private val tiles = HashMap<String, Tile>()
+    private lateinit var statusView: TextView
+    private lateinit var diagView: TextView
+    private lateinit var diagScroll: ScrollView
+    private lateinit var dashboard: View
+
+    private val onUpdate = VehicleRepository.Listener { render() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(buildUi())
+        repo = VehicleRepository(this)
+        repo.addListener(onUpdate)
+        repo.start()
+        render()
+    }
+
+    override fun onDestroy() {
+        repo.removeListener(onUpdate)
+        repo.stop()
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ render
+
+    private fun render() {
+        statusView.text = (if (repo.connected) "● " else "○ ") + repo.status
+        statusView.setTextColor(if (repo.connected) GOOD else WARN)
+
+        setTile("battery", fmtFloat(repo.value("battery"), "%.0f %%"))
+        setTile("range", fmtInt(repo.value("range"), "%d km"))
+        setTile("outsideTemp", fmtFloat(repo.value("outsideTemp"), "%.1f °C"))
+        setTile("hvacPower", onOff(repo.value("hvacPower")))
+        setTile("acOn", onOff(repo.value("acOn")))
+        setTile("fan", fmtInt(repo.value("fan"), "%d / 7"))
+        setTile("auto", onOff(repo.value("auto")))
+        setTile("recirc", onOff(repo.value("recirc")))
+
+        val temps = repo.get("tempSet")
+        val l = temps[CarProps.AREA_TEMP_LEFT]?.takeIf { it.error == null }?.value
+        val r = temps[CarProps.AREA_TEMP_RIGHT]?.takeIf { it.error == null }?.value
+        setTile("tempSet", "${fmtFloat(l, "%.1f")} | ${fmtFloat(r, "%.1f")} °C")
+
+        val win = repo.get("windowPos")
+        fun w(a: Int) = win[a]?.takeIf { it.error == null }?.value?.toString() ?: "–"
+        setTile(
+            "windowPos",
+            "FL ${w(CarProps.AREA_WIN_FL)}  FR ${w(CarProps.AREA_WIN_FR)}\n" +
+                "RL ${w(CarProps.AREA_WIN_RL)}  RR ${w(CarProps.AREA_WIN_RR)}"
+        )
+
+        val lockState = repo.value("doorLockState")
+        val perDoor = repo.get("doorLock").values.filter { it.error == null }
+        val doorText = buildString {
+            append("state: ").append(lockState ?: "–")
+            if (perDoor.isNotEmpty()) {
+                append("\n").append(perDoor.joinToString(" ") { "${CarProps.hex(it.areaId)}=${it.value}" })
+            }
+        }
+        setTile("doorLock", doorText)
+
+        setTile(
+            "parked",
+            "brake: ${repo.value("parkingBrake") ?: "–"}\ngear: ${repo.value("gear") ?: "–"}"
+        )
+
+        if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
+    }
+
+    private fun setTile(key: String, text: String) {
+        tiles[key]?.value?.text = text
+    }
+
+    private fun fmtFloat(v: Any?, pattern: String): String =
+        (v as? Number)?.let { String.format(Locale.US, pattern, it.toFloat()) } ?: "–"
+
+    private fun fmtInt(v: Any?, pattern: String): String =
+        (v as? Number)?.let { String.format(Locale.US, pattern, it.toInt()) } ?: "–"
+
+    /** Vendor HVAC props are INT32 (1/0) on this car; standard ones are Boolean. Show raw too. */
+    private fun onOff(v: Any?): String = when (v) {
+        null -> "–"
+        is Boolean -> if (v) "ON" else "OFF"
+        is Number -> (if (v.toInt() != 0) "ON" else "OFF") + "  (${v})"
+        else -> v.toString()
+    }
+
+    // ---------------------------------------------------------------------- UI
+
+    private class Tile(val root: LinearLayout, val value: TextView)
+
+    private fun buildUi(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+
+        // Top bar: status + diagnostics toggle
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        statusView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(WARN)
+        }
+        top.addView(statusView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val ro = TextView(this).apply {
+            text = "READ-ONLY"
+            setTextColor(WARN)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(dp(8), 0, dp(12), 0)
+        }
+        top.addView(ro)
+        val diagBtn = Button(this).apply { text = "Diagnostics" }
+        top.addView(diagBtn)
+        root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        // Body
+        val body = FrameLayout(this)
+        root.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        val dash = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        dashboard = dash
+        body.addView(dash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        val left = column()
+        addTile(left, "battery", "البطارية", "Battery")
+        addTile(left, "range", "المسافة المتبقية", "Range")
+        addTile(left, "outsideTemp", "الحرارة برّه", "Outside")
+        addTile(left, "doorLock", "قفل الأبواب", "Door lock")
+        addTile(left, "parked", "الركن", "Parking")
+        dash.addView(left, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+
+        dash.addView(buildCenter(), LinearLayout.LayoutParams(0, MATCH_PARENT, 1.3f))
+
+        val right = column()
+        addTile(right, "hvacPower", "التكييف", "HVAC power")
+        addTile(right, "acOn", "الكمبروسر", "A/C")
+        addTile(right, "tempSet", "الحرارة المضبوطة", "Set temp L | R")
+        addTile(right, "fan", "سرعة المروحة", "Fan")
+        addTile(right, "auto", "أوتوماتيك", "Auto")
+        addTile(right, "recirc", "تدوير الهوا", "Recirc")
+        addTile(right, "windowPos", "الإزاز", "Windows")
+        dash.addView(right, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+
+        // Diagnostics overlay
+        diagView = TextView(this).apply {
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextIsSelectable(true)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        diagScroll = ScrollView(this).apply {
+            setBackgroundColor(0xF0101418.toInt())
+            visibility = View.GONE
+            addView(diagView)
+        }
+        body.addView(diagScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        diagBtn.setOnClickListener {
+            val show = diagScroll.visibility != View.VISIBLE
+            diagScroll.visibility = if (show) View.VISIBLE else View.GONE
+            dashboard.visibility = if (show) View.INVISIBLE else View.VISIBLE
+            render()
+        }
+        return root
+    }
+
+    private fun buildCenter(): View {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        // Placeholder where the 3D avatar (Filament / SceneView) will go in a later phase.
+        val avatar = TextView(this).apply {
+            text = "🧍\nAvatar\n(phase 5)"
+            gravity = Gravity.CENTER
+            setTextColor(MUTED)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(CARD)
+                setStroke(dp(2), ACCENT)
+            }
+        }
+        c.addView(avatar, LinearLayout.LayoutParams(dp(260), dp(260)).apply { bottomMargin = dp(24) })
+
+        val mic = Button(this).apply {
+            text = "🎤"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
+            isEnabled = false     // voice comes in a later phase
+            alpha = 0.5f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ACCENT)
+            }
+        }
+        c.addView(mic, LinearLayout.LayoutParams(dp(96), dp(96)))
+        return c
+    }
+
+    private fun column() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+    }
+
+    private fun addTile(parent: LinearLayout, key: String, ar: String, en: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(CARD)
+            }
+        }
+        val label = TextView(this).apply {
+            text = "$ar · $en"
+            setTextColor(MUTED)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+        val value = TextView(this).apply {
+            text = "–"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        box.addView(label)
+        box.addView(value)
+        parent.addView(box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { bottomMargin = dp(8) })
+        tiles[key] = Tile(box, value)
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private val BG = 0xFF0B0F14.toInt()
+        private val CARD = 0xFF18202A.toInt()
+        private val MUTED = 0xFF8FA1B3.toInt()
+        private val ACCENT = 0xFF2F80ED.toInt()
+        private val GOOD = 0xFF4CD964.toInt()
+        private val WARN = 0xFFFFB020.toInt()
+    }
+}
