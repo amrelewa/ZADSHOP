@@ -22,6 +22,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            geely-ex2-voice/**/*.gradle.kts
+            geely-ex2-voice/gradle/wrapper/gradle-wrapper.properties
 
       - name: Android SDK packages
         run: |
@@ -40,7 +44,7 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --stacktrace || (echo 'retrying after 60s (Maven rate limit?)' && sleep 60 && ./gradlew assembleDebug --stacktrace)
           cp app/build/outputs/apk/debug/app-debug.apk EX2Voice.apk
           echo "Platform cert SHA-256:"
           openssl x509 -in keys/platform.x509.pem -outform DER | sha256sum
