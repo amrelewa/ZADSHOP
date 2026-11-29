@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var repo: VehicleRepository
     private lateinit var wifi: WifiController
     private lateinit var voice: VoiceController
+    private lateinit var weatherSvc: com.zad.ex2voice.car.WeatherService
     private var voiceKeyReceiver: android.content.BroadcastReceiver? = null
     private val ECARX_VOICE_ACTION = "ecarx.intent.action.ECARX_KEY_RVOICEASSIST_EVENT"
     private val handler = Handler(Looper.getMainLooper())
@@ -133,6 +134,7 @@ class MainActivity : Activity() {
             start()
         }
         // Voice commands only start from the steering-wheel voice key (or the ⚙️ test item).
+        weatherSvc = com.zad.ex2voice.car.WeatherService(this).apply { onUpdate = { render() }; start() }
         repo.onVoiceKey = { voice.listen() }
         // Flyme's KeyServer broadcasts this when the steering-wheel voice button is released.
         voiceKeyReceiver = object : android.content.BroadcastReceiver() {
@@ -149,6 +151,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         try { wifi.stop() } catch (_: Throwable) {}
+        try { weatherSvc.stop() } catch (_: Throwable) {}
         try { voiceKeyReceiver?.let { unregisterReceiver(it) } } catch (_: Throwable) {}
         try { voice.stop() } catch (_: Throwable) {}
         repo.removeListener(onUpdate)
@@ -632,7 +635,7 @@ class MainActivity : Activity() {
         clockView.text = SimpleDateFormat("h:mm", loc).format(now)
         dateView.text = SimpleDateFormat("EEEE d MMMM", loc).format(now)
 
-        val mode = weatherOverride ?: if (isNight) WeatherView.Mode.NIGHT else WeatherView.Mode.SUN
+        val mode = weatherOverride ?: autoSky()
         weather.mode = mode
         val outside = outsideTemp()
         val modeName = when (mode) {
@@ -718,7 +721,7 @@ class MainActivity : Activity() {
         // maintenance overlay
         if (overlay.visibility == View.VISIBLE) {
             statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
-                "   |   ${voice.ttsStatus} · ${voice.sttStatus} · ${avatar.status}" +
+                "   |   ${voice.ttsStatus} · ${voice.sttStatus} · ${avatar.status} · ${weatherSvc.status}" +
                 (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
                 (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
             if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
@@ -740,12 +743,27 @@ class MainActivity : Activity() {
         render()
     }
 
-    /** Prefer the A/C ambient sensor when it is valid and plausible; else the standard property. */
+    /**
+     * Outside temperature: internet weather (fresh < 2 h) first, then the A/C ambient sensor if
+     * valid. The standard property is a constant 25 on this car, so it is never shown.
+     */
     private fun outsideTemp(): Float? {
+        val w = if (::weatherSvc.isInitialized) weatherSvc.current else null
+        if (w != null && System.currentTimeMillis() - w.timeMs < 2 * 3600_000L) return w.tempC
         val invalid = repo.value("ambientInvalid").let { it == true || (it as? Number)?.toInt() == 1 }
         val amb = num("ambient")?.toFloat()
-        if (!invalid && amb != null && amb > -40f && amb < 60f && amb != 0f) return amb
-        return num("outsideTemp")?.toFloat()
+        if (!invalid && amb != null && amb > -40f && amb < 60f && amb != 0f && amb != 25f) return amb
+        return null
+    }
+
+    /** Sky from the internet weather when available, else day/night only. */
+    private fun autoSky(): WeatherView.Mode {
+        val w = if (::weatherSvc.isInitialized) weatherSvc.current else null
+        return when (w?.sky) {
+            com.zad.ex2voice.car.WeatherService.Sky.RAIN -> WeatherView.Mode.RAIN
+            com.zad.ex2voice.car.WeatherService.Sky.CLOUDY -> WeatherView.Mode.CLOUD
+            else -> if (isNight) WeatherView.Mode.NIGHT else WeatherView.Mode.SUN
+        }
     }
 
     private var lastRaw: Float? = null
