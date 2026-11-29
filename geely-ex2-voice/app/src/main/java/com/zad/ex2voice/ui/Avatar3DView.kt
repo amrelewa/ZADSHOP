@@ -6,6 +6,9 @@ import android.view.Choreographer
 import android.view.TextureView
 import android.widget.FrameLayout
 import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
 import com.google.android.filament.android.UiHelper
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
@@ -23,7 +26,7 @@ object AvatarConfig {
     const val ANIM_WAVE = "Wave"
     val MOUTH_TARGETS = listOf("mouthOpen", "jawOpen", "viseme_aa", "Surprised")
     /** Bigger = closer camera. */
-    const val FOCAL_LENGTH = 34f
+    const val FOCAL_LENGTH = 42f
 }
 
 /**
@@ -119,6 +122,7 @@ class Avatar3DView(context: Context) : FrameLayout(context) {
         val buffer = readModel() ?: throw IllegalStateException("no model")
         mv.loadModelGlb(buffer)
         mv.transformToUnitCube()
+        addLights(mv)
         viewer = mv
 
         val anim = mv.animator
@@ -134,6 +138,27 @@ class Avatar3DView(context: Context) : FrameLayout(context) {
         findMouth(mv)
         status += " · anims=${anim?.animationCount ?: 0} · mouth=${mouth.size}"
         choreographer = Choreographer.getInstance().also { it.postFrameCallback(frame) }
+    }
+
+    /** Soft ambient + a front key light so the model isn't a dark silhouette. */
+    private fun addLights(mv: ModelViewer) {
+        try {
+            val engine = mv.engine
+            mv.scene.indirectLight = IndirectLight.Builder()
+                .irradiance(1, floatArrayOf(1f, 1f, 1f))
+                .intensity(30_000f)
+                .build(engine)
+            val key = EntityManager.get().create()
+            LightManager.Builder(LightManager.Type.DIRECTIONAL)
+                .color(1f, 0.97f, 0.92f)
+                .intensity(120_000f)
+                .direction(0.3f, -0.5f, -1f)
+                .castShadows(false)
+                .build(engine, key)
+            mv.scene.addEntity(key)
+        } catch (t: Throwable) {
+            Log.w(TAG, "lights: $t")
+        }
     }
 
     private fun findMouth(mv: ModelViewer) {

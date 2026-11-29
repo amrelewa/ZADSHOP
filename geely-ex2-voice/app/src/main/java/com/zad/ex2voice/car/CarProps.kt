@@ -57,7 +57,8 @@ object CarProps {
     const val BMSH_TOTAL_ODOMETER = 0x2140a88c       // candidate ODO
     const val BMSH_PACK_VOLT = 0x2140a837            // pack voltage (for kW display)
     const val BMSH_BAT_CURRENT = 0x2140a836          // pack current (for kW display)
-    const val PERF_ODOMETER = 0x11600204             // standard Android odometer (km) — car shows 1384
+    const val PERF_ODOMETER = 0x11600204
+    const val HW_KEY_INPUT = 0x11410A10              // standard Android: steering-wheel keys [action, keycode, display]             // standard Android odometer (km) — car shows 1384
 
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
@@ -123,6 +124,7 @@ object CarProps {
         PropSpec("rangeOption", IPK_GRAPH_RANGE_OPTION, intArrayOf(AREA_GLOBAL), "? IPK_GRAPH_RANGE_OPTION (std/dyn?)"),
         PropSpec("driveMileage", DRIVE_MILEAGE, intArrayOf(1, 2), "DRIVE_MILEAGE (1=subtotal, 2=trip)"),
         PropSpec("odo", PERF_ODOMETER, intArrayOf(AREA_GLOBAL), "? PERF_ODOMETER"),
+        PropSpec("hwKey", HW_KEY_INPUT, intArrayOf(AREA_GLOBAL), "HW_KEY_INPUT (steering keys)"),
         PropSpec("bmsOdo", BMSH_TOTAL_ODOMETER, intArrayOf(AREA_GLOBAL), "? BMSH_TOTAL_ODOMETER"),
         PropSpec("soe", BMSH_BAT_SOE, intArrayOf(AREA_GLOBAL), "? BMSH_BAT_SOE"),
         PropSpec("v2xSoc", VCU_V2X_SOC_DTE, intArrayOf(AREA_GLOBAL), "? VCU_V2X_SOC_DTE"),

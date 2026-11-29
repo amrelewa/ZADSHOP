@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * All binder calls run on a background thread; [Listener] is called on the main thread.
  */
-class VehicleRepository(context: Context) {
+class VehicleRepository(private val context: Context) {
 
     data class Reading(
         val propId: Int,
@@ -156,94 +156,129 @@ class VehicleRepository(context: Context) {
         main.post { onCommandResult?.invoke(label, ok) }
     }
 
-    /**
-     * Tries each attempt in order: set → re-read [verifyId]/[verifyArea] until [ok] or timeout.
-     * Stops at the first attempt that the car actually applied. Everything is logged.
-     */
+    // Writes go out immediately on their own thread (never queued behind polling);
+    // checking that the car applied them happens in the background.
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val verifier = java.util.concurrent.Executors.newCachedThreadPool()
+    /** Remembers which method worked per command, so next time it is sent first. */
+    private val cmdPrefs = context.applicationContext.getSharedPreferences("ex2cmd", Context.MODE_PRIVATE)
+
+    /** Optimistic values shown right away; polls can't overwrite them for a short hold. */
+    private val holds = java.util.concurrent.ConcurrentHashMap<String, Pair<Any, Long>>()
+
+    private fun optimistic(propId: Int, area: Int, value: Any) {
+        val spec = CarProps.READ_SPECS.firstOrNull { it.id == propId } ?: return
+        holds["${spec.key}/$area"] = value to (now() + 3500)
+        synchronized(readings) {
+            readings.getOrPut(spec.key) { LinkedHashMap() }[area] = Reading(propId, area, value, null, "poll", now())
+        }
+        notifyMain()
+    }
+
     private fun command(
-        label: String, attempts: List<Attempt>, verifyId: Int, verifyArea: Int,
-        timeoutMs: Long = 5000, ok: ((Any?) -> Boolean)?,
+        key: String, label: String, attempts: List<Attempt>, verifyId: Int, verifyArea: Int,
+        timeoutMs: Long = 2500, expect: Any? = null, ok: ((Any?) -> Boolean)?,
     ) {
         if (!writesEnabled) { logLine("✋ $label: التحكم مش مفعّل"); report(label, false); return }
-        ioHandler.post {
-            logLine("→ $label")
-            for (a in attempts) {
-                val r = try { bridge.set(a.propId, a.area, a.value) } catch (t: Throwable) {
-                    CarBridge.ReadResult(null, CarBridge.describe(t))
-                }
-                if (!r.ok) { logLine("   ✗ ${a.desc}: ${r.error?.take(100)}"); continue }
-                for (extra in a.extraAreas) {
-                    val r2 = try { bridge.set(a.propId, extra, a.value) } catch (t: Throwable) {
-                        CarBridge.ReadResult(null, CarBridge.describe(t))
-                    }
-                    if (!r2.ok) logLine("   ✗ ${a.desc} area ${CarProps.hex(extra)}: ${r2.error?.take(80)}")
-                }
-                if (ok == null) {
-                    // Nothing to read back (e.g. trunk): report as sent.
-                    logLine("   ✓ ${a.desc}  (اتبعت — مفيش قراية للتأكيد)")
-                    report(label, true)
-                    pollAll()
-                    return@post
-                }
-                val deadline = now() + timeoutMs
-                var last: Any? = null
-                var success = false
-                while (now() < deadline) {
-                    try { Thread.sleep(400) } catch (_: InterruptedException) { break }
-                    val g = safeGet(verifyId, verifyArea)
-                    if (g.ok) { last = g.value; if (ok(g.value)) { success = true; break } }
-                }
-                if (success) {
-                    logLine("   ✓ ${a.desc}  (= ${CarBridge.format(last)})")
-                    report(label, true)
-                    pollAll()
-                    return@post
-                }
-                logLine("   … ${a.desc}: اتبعت والقيمة ما اتغيّرتش (${CarBridge.format(last)})")
-            }
+        if (expect != null) optimistic(verifyId, verifyArea, expect)
+        val remembered = cmdPrefs.getString(key, null)
+        val ordered = attempts.sortedBy { if (it.desc == remembered) 0 else 1 }
+        writer.execute { logLine("→ $label"); tryAttempt(key, label, ordered, 0, verifyId, verifyArea, timeoutMs, ok) }
+    }
+
+    private fun tryAttempt(
+        key: String, label: String, attempts: List<Attempt>, i: Int, verifyId: Int, verifyArea: Int,
+        timeoutMs: Long, ok: ((Any?) -> Boolean)?,
+    ) {
+        if (i >= attempts.size) {
             logLine("   ✗ $label: ولا طريقة نفعت")
             report(label, false)
-            pollAll()
+            ioHandler.post { pollAll() }
+            return
+        }
+        val a = attempts[i]
+        val r = try { bridge.set(a.propId, a.area, a.value) } catch (t: Throwable) { CarBridge.ReadResult(null, CarBridge.describe(t)) }
+        if (!r.ok) {
+            logLine("   ✗ ${a.desc}: ${r.error?.take(100)}")
+            tryAttempt(key, label, attempts, i + 1, verifyId, verifyArea, timeoutMs, ok)
+            return
+        }
+        for (extra in a.extraAreas) {
+            val r2 = try { bridge.set(a.propId, extra, a.value) } catch (t: Throwable) { CarBridge.ReadResult(null, CarBridge.describe(t)) }
+            if (!r2.ok) logLine("   ✗ ${a.desc} area ${CarProps.hex(extra)}: ${r2.error?.take(80)}")
+        }
+        if (ok == null) {
+            logLine("   ✓ ${a.desc}  (اتبعت — مفيش قراية للتأكيد)")
+            cmdPrefs.edit().putString(key, a.desc).apply()
+            report(label, true)
+            return
+        }
+        verifier.execute {
+            val deadline = now() + timeoutMs
+            var last: Any? = null
+            var success = false
+            while (now() < deadline) {
+                try { Thread.sleep(250) } catch (_: InterruptedException) { break }
+                val g = safeGet(verifyId, verifyArea)
+                if (g.ok) { last = g.value; if (ok(g.value)) { success = true; break } }
+            }
+            if (success) {
+                logLine("   ✓ ${a.desc}  (= ${CarBridge.format(last)})")
+                cmdPrefs.edit().putString(key, a.desc).apply()
+                report(label, true)
+                ioHandler.post { pollAll() }
+            } else {
+                logLine("   … ${a.desc}: اتبعت والقيمة ما اتغيّرتش (${CarBridge.format(last)})")
+                writer.execute { tryAttempt(key, label, attempts, i + 1, verifyId, verifyArea, timeoutMs, ok) }
+            }
         }
     }
 
     private fun isOn(v: Any?) = v == true || (v as? Number)?.toInt() == 1
 
     fun setAc(on: Boolean) = command(
-        if (on) "تشغيل الكمبروسر A/C" else "إيقاف الكمبروسر A/C",
+        "ac", if (on) "تشغيل الكمبروسر A/C" else "إيقاف الكمبروسر A/C",
         listOf(
             Attempt("HVAC_AC_ON bool", CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL, on),
             Attempt("HVAC_AC_ON int", CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
         ),
-        CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL,
+        CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL, expect = on,
     ) { isOn(it) == on }
 
     fun setRecirc(on: Boolean) = command(
-        if (on) "تشغيل تدوير الهوا" else "إيقاف تدوير الهوا",
+        "recirc", if (on) "تشغيل تدوير الهوا" else "إيقاف تدوير الهوا",
         listOf(
             Attempt("HVAC_RECIRC_ON bool", CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL, on),
             Attempt("HVAC_RECIRC_ON int", CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
         ),
-        CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL,
+        CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL, expect = on,
     ) { isOn(it) == on }
 
-    /** Verified via fan speed (HVAC_POWER_ON never changes when read). Falls back to TBOX request. */
-    fun setPower(on: Boolean) = command(
-        if (on) "تشغيل التكييف" else "إيقاف التكييف",
-        listOf(
-            Attempt("HVAC_POWER_ON int", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
-            Attempt("HVAC_POWER_ON bool", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, on),
-            Attempt("TBOX_AC_POWER_REQ", CarProps.TBOX_AC_POWER_REQ, CarProps.AREA_GLOBAL, if (on) 1 else 0),
-        ),
-        CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, 6000,
-    ) { val f = (it as? Number)?.toInt() ?: 0; if (on) f > 0 else f == 0 }
+    private var lastFanOn = 2
+
+    /** Verified via fan speed (HVAC_POWER_ON never changes when read). Falls back to TBOX request, then fan speed. */
+    fun setPower(on: Boolean) {
+        val f = (value("fan") as? Number)?.toInt() ?: 0
+        if (f > 0) lastFanOn = f
+        command(
+            if (on) "power_on" else "power_off", if (on) "تشغيل التكييف" else "إيقاف التكييف",
+            listOf(
+                Attempt("HVAC_POWER_ON int", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
+                Attempt("HVAC_POWER_ON bool", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, on),
+                Attempt("TBOX_AC_POWER_REQ", CarProps.TBOX_AC_POWER_REQ, CarProps.AREA_GLOBAL, if (on) 1 else 0),
+                Attempt(if (on) "FAN → $lastFanOn" else "FAN → 0", CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, if (on) lastFanOn else 0),
+            ),
+            CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, 2500,
+            expect = if (on) lastFanOn else 0,
+        ) { val v = (it as? Number)?.toInt() ?: 0; if (on) v > 0 else v == 0 }
+    }
 
     fun setFan(n: Int) {
         val v = n.coerceIn(CarProps.FAN_MIN, CarProps.FAN_MAX)
         command(
-            "المروحة → $v",
+            "fan", "المروحة → $v",
             listOf(Attempt("FAN int", CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, v)),
-            CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL,
+            CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, expect = v,
         ) { (it as? Number)?.toInt() == v }
     }
 
@@ -253,14 +288,14 @@ class VehicleRepository(context: Context) {
         val raw = CarProps.tempCToRaw(t)
         val id = CarProps.ZONED_TEMP_SETPOINT
         command(
-            "الحرارة → $t°",
+            "temp", "الحرارة → $t°",
             listOf(
                 Attempt("TEMP °C @0x1", id, CarProps.AREA_SEAT_ROW1_LEFT, t),
                 Attempt("TEMP °C @0x31", id, CarProps.AREA_TEMP_LEFT, t),
                 Attempt("TEMP raw @0x1", id, CarProps.AREA_SEAT_ROW1_LEFT, raw),
                 Attempt("TEMP raw @0x31", id, CarProps.AREA_TEMP_LEFT, raw),
             ),
-            id, CarProps.AREA_SEAT_ROW1_LEFT, 6000,
+            id, CarProps.AREA_SEAT_ROW1_LEFT, 3000, expect = raw,
         ) { v -> (v as? Number)?.toFloat()?.let { kotlin.math.abs(it - raw) < 0.01f } == true }
     }
 
@@ -273,9 +308,11 @@ class VehicleRepository(context: Context) {
 
     /** Parked = gear P (4, verified) AND speed ~0. Gate for doors / trunk. */
     fun isParked(): Boolean {
-        val gear = (value("gear") as? Number)?.toInt() ?: return false
-        val speed = (value("speed") as? Number)?.toFloat() ?: return false
-        return gear == CarProps.GEAR_PARK && kotlin.math.abs(speed) < 0.3f
+        val gear = (value("gear") as? Number)?.toInt()
+        val speed = (value("speed") as? Number)?.toFloat()
+        // With the car not "Ready" the speed may not be reported: gear P alone is enough then.
+        if (speed != null && kotlin.math.abs(speed) >= 0.3f) return false
+        return gear == CarProps.GEAR_PARK
     }
 
     private val doorAreas = intArrayOf(0x1, 0x4, 0x10, 0x40)
@@ -285,13 +322,13 @@ class VehicleRepository(context: Context) {
         val label = if (lock) "قفل العربية" else "فتح العربية"
         if (!isParked()) { logLine("✋ $label: العربية مش راكنة (P والسرعة 0)"); report(label, false); return false }
         command(
-            label,
+            if (lock) "lock" else "unlock", label,
             listOf(
                 Attempt("DOOR_LOCK int", CarProps.DOOR_LOCK, doorAreas[0], if (lock) 1 else 0, doorAreas.copyOfRange(1, 4)),
                 Attempt("DOOR_LOCK bool", CarProps.DOOR_LOCK, doorAreas[0], lock, doorAreas.copyOfRange(1, 4)),
                 Attempt("TBOX_ALL_DOOR_LOCK", CarProps.TBOX_ALL_DOOR_LOCK, CarProps.AREA_GLOBAL, if (lock) 1 else 0),
             ),
-            CarProps.DOOR_LOCK, doorAreas[0], 5000,
+            CarProps.DOOR_LOCK, doorAreas[0], 4000,
         ) { v -> ((v as? Number)?.toInt() == 1 || v == true) == lock }
         return true
     }
@@ -300,20 +337,34 @@ class VehicleRepository(context: Context) {
     fun openTrunk(): Boolean {
         val label = "فتح الشنطة"
         if (!isParked()) { logLine("✋ $label: العربية مش راكنة (P والسرعة 0)"); report(label, false); return false }
-        command(label, listOf(Attempt("LOCK_TRUNK", CarProps.LOCK_TRUNK, CarProps.AREA_GLOBAL, 1)),
-            CarProps.LOCK_TRUNK, CarProps.AREA_GLOBAL, 0, null)
+        command("trunk", label, listOf(Attempt("LOCK_TRUNK", CarProps.LOCK_TRUNK, CarProps.AREA_GLOBAL, 1)),
+            CarProps.LOCK_TRUNK, CarProps.AREA_GLOBAL, 0, null, null)
         return true
     }
 
     /** 0 = closed, 100 = fully open (verified for WINDOW_POS). */
     fun setWindow(area: Int, name: String, pos: Int) = command(
-        "إزاز $name → $pos",
+        "window", "إزاز $name → $pos",
         listOf(
             Attempt("WINDOW_MOVE", CarProps.WINDOW_MOVE, area, pos),
             Attempt("WINDOW_POS", CarProps.WINDOW_POS, area, pos),
         ),
         CarProps.WINDOW_POS, area, 10000,
     ) { v -> (v as? Number)?.toInt()?.let { kotlin.math.abs(it - pos) <= 5 } == true }
+
+    /** HW_KEY_INPUT (if the car exposes it): [action, keycode, display]. Voice / search / assist keys start listening. */
+    private fun handleHwKey(value: Any?) {
+        val arr: List<Int> = when (value) {
+            is IntArray -> value.toList()
+            is Array<*> -> value.mapNotNull { (it as? Number)?.toInt() }
+            else -> emptyList()
+        }
+        if (arr.size < 2) return
+        val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        lastVoiceKey = "HW_KEY action=${arr[0]} code=${arr[1]} @ $ts"
+        if (arr[0] == 0 && arr[1] in setOf(231, 84, 219)) main.post { onVoiceKey?.invoke(false) }
+        notifyMain()
+    }
 
     // ----------------------------------------------------------------- io thread
 
@@ -397,11 +448,17 @@ class VehicleRepository(context: Context) {
 
     private fun onEvent(id: Int, area: Int, value: Any?) {
         val spec = CarProps.READ_SPECS.firstOrNull { it.id == id } ?: return
+        if (spec.key == "hwKey") { handleHwKey(value); return }
         put(spec.key, Reading(id, area, value, null, "event", now()))
         notifyMain()
     }
 
     private fun put(key: String, r: Reading) {
+        val hold = holds["$key/${r.areaId}"]
+        if (hold != null) {
+            if (now() > hold.second) holds.remove("$key/${r.areaId}")
+            else if (r.source == "poll" && r.value != hold.first) return
+        }
         synchronized(readings) {
             readings.getOrPut(key) { LinkedHashMap() }[r.areaId] = r
         }

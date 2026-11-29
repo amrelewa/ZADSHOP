@@ -321,126 +321,192 @@ class MainActivity : Activity() {
         }
     }
 
-    // ------------------------------------------------------------------ Wi-Fi dialog
+    // ------------------------------------------------------------------ in-app sheet (glass panel)
 
-    private var wifiDialog: AlertDialog? = null
-    private var wifiList: LinearLayout? = null
-    private var wifiToggle: TextView? = null
+    private lateinit var sheetScrim: FrameLayout
+    private lateinit var sheetTitle: TextView
+    private lateinit var sheetBody: LinearLayout
+    private var sheetKind = ""
 
-    private fun openWifiDialog() {
-        val box = LinearLayout(this).apply {
+    private fun buildSheet(): View {
+        sheetScrim = FrameLayout(this).apply {
+            setBackgroundColor(0x99000000.toInt())
+            visibility = View.GONE
+            isClickable = true
+            setOnClickListener { hideSheet() }
+        }
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(8))
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable().apply {
+                cornerRadius = dpf(26f)
+                setColor(if (isNight) 0xF2111A24.toInt() else 0xF5FFFFFF.toInt())
+                setStroke(dp(1), th.line)
+            }
+            setPadding(dp(24), dp(18), dp(24), dp(20))
+            isClickable = true   // taps inside don't close it
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(this).apply { text = "الواي فاي"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); typeface = Typeface.DEFAULT_BOLD })
-        head.addView(View(this), lp(0, 1, 1f))
-        wifiToggle = TextView(this).apply {
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            isClickable = true
-            setOnClickListener { wifi.setEnabled(!wifi.isEnabled); handler.postDelayed({ wifi.scan(); refreshWifiDialog() }, 1500) }
-        }
-        head.addView(wifiToggle)
-        head.addView(TextView(this).apply {
-            text = "⟳"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setPadding(dp(16), dp(4), dp(8), dp(4))
-            isClickable = true
-            setOnClickListener { wifi.scan() }
+        sheetTitle = text(22f, th.text, bold = true)
+        head.addView(sheetTitle, lp(0, WRAP_CONTENT, 1f))
+        head.addView(sheetButton("✕") { hideSheet() }, lp(dp(52), dp(52)))
+        panel.addView(head)
+        sheetBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(ScrollView(this).apply { addView(sheetBody) }, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        val w = (resources.displayMetrics.widthPixels * 0.6f).toInt()
+        sheetScrim.addView(panel, FrameLayout.LayoutParams(w, WRAP_CONTENT, Gravity.CENTER).apply {
+            topMargin = dp(30); bottomMargin = dp(30)
         })
-        box.addView(head)
-        wifiList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(ScrollView(this).apply { addView(wifiList) }, lp(MATCH_PARENT, dp(380)))
-        wifiDialog = AlertDialog.Builder(this)
-            .setView(box)
-            .setNegativeButton("قفل", null)
-            .setOnDismissListener { wifiDialog = null; wifiList = null; wifiToggle = null }
-            .show()
+        return sheetScrim
+    }
+
+    private fun showSheet(kind: String, title: String, build: (LinearLayout) -> Unit) {
+        sheetKind = kind
+        sheetTitle.text = title
+        sheetBody.removeAllViews()
+        build(sheetBody)
+        sheetScrim.visibility = View.VISIBLE
+    }
+
+    private fun hideSheet() {
+        sheetScrim.visibility = View.GONE
+        sheetKind = ""
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            ::sheetScrim.isInitialized && sheetScrim.visibility == View.VISIBLE -> hideSheet()
+            ::overlay.isInitialized && overlay.visibility == View.VISIBLE -> showPanel(null)
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
+    }
+
+    private fun sheetButton(label: String, primary: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextColor(if (primary) 0xFF04121F.toInt() else th.text)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * TS)
+        typeface = Typeface.DEFAULT_BOLD
+        background = GradientDrawable().apply {
+            cornerRadius = dpf(18f)
+            setColor(if (primary) th.accent else th.inner)
+            setStroke(dp(1), if (primary) th.accent else th.line)
+        }
+        setPadding(dp(18), dp(12), dp(18), dp(12))
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun sheetRow(vararg views: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        views.forEachIndexed { i, v -> addView(v, lp(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(12) }) }
+    }
+
+    private fun sheetConfirm(question: String, yes: () -> Unit) {
+        showSheet("confirm", question) { body ->
+            body.addView(sheetRow(
+                sheetButton("لأ") { hideSheet() },
+                sheetButton("أيوه", primary = true) { hideSheet(); yes() },
+            ), lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+    }
+
+    // ------------------------------------------------------------------ Wi-Fi sheet
+
+    private fun openWifiDialog() {
         wifi.scan()
-        refreshWifiDialog()
+        showSheet("wifi", "الواي فاي") { refreshWifiBody(it) }
     }
 
     private fun refreshWifiDialog() {
-        val list = wifiList ?: return
-        val on = wifi.isEnabled
-        wifiToggle?.text = if (on) "شغّال ✓" else "مقفول"
-        wifiToggle?.background = pill(if (on) 0x553FB8FF else 0x22000000, 0x55000000)
-        list.removeAllViews()
-        if (!on) {
-            list.addView(TextView(this).apply { text = "الواي فاي مقفول. دوس «مقفول» فوق عشان تشغّله."; setPadding(0, dp(16), 0, 0) })
-            return
+        if (::sheetScrim.isInitialized && sheetKind == "wifi" && sheetScrim.visibility == View.VISIBLE) {
+            sheetBody.removeAllViews()
+            refreshWifiBody(sheetBody)
         }
+    }
+
+    private fun refreshWifiBody(body: LinearLayout) {
+        val on = wifi.isEnabled
+        body.addView(sheetRow(
+            sheetButton(if (on) "الواي فاي شغّال ✓" else "الواي فاي مقفول", primary = on) {
+                wifi.setEnabled(!on)
+                handler.postDelayed({ wifi.scan(); refreshWifiDialog() }, 1500)
+            },
+            sheetButton("⟳  دوّر تاني") { wifi.scan(); say("بدوّر على شبكات…", 2000, speak = false) },
+        ))
+        if (!on) return
         val current = wifi.currentSsid()
         val nets = wifi.networks()
         if (nets.isEmpty()) {
-            list.addView(TextView(this).apply { text = "بدوّر على شبكات…"; setPadding(0, dp(16), 0, 0) })
+            body.addView(text(17f, th.muted, value = "بدوّر على شبكات…").apply { setPadding(0, dp(18), 0, dp(6)) })
         }
-        for (n in nets) {
+        for (n in nets.take(14)) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(14), dp(4), dp(14))
+                background = GradientDrawable().apply {
+                    cornerRadius = dpf(16f)
+                    setColor(if (n.ssid == current) th.activeBg else th.inner)
+                    setStroke(dp(1), if (n.ssid == current) th.accent else th.line)
+                }
+                setPadding(dp(18), dp(14), dp(18), dp(14))
                 isClickable = true
                 setOnClickListener {
                     if (n.ssid == current) return@setOnClickListener
-                    if (!n.secured || n.saved) { wifi.connect(n.ssid, null); say("بوصّلك بـ${n.ssid}.", 3000, speak = false) }
+                    if (!n.secured || n.saved) { wifi.connect(n.ssid, null); say("بوصّلك بـ${n.ssid}.", 3000, speak = false); hideSheet() }
                     else askPassword(n.ssid)
                 }
             }
-            row.addView(TextView(this).apply {
-                text = "▂▄▆█".take(n.level + 1)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            }, lp(dp(50), WRAP_CONTENT))
-            row.addView(TextView(this).apply {
-                text = n.ssid + if (n.ssid == current) "   ✓ متوصل" else if (n.saved) "   (محفوظة)" else ""
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                if (n.ssid == current) typeface = Typeface.DEFAULT_BOLD
-            }, lp(0, WRAP_CONTENT, 1f))
-            if (n.secured) row.addView(TextView(this).apply { text = "🔒" })
-            list.addView(row)
+            row.addView(text(17f, th.accent, value = "▂▄▆█".take(n.level + 1)), lp(dp(60), WRAP_CONTENT))
+            row.addView(text(18f, th.text, bold = n.ssid == current, value = n.ssid), lp(0, WRAP_CONTENT, 1f))
+            val tag = when { n.ssid == current -> "متوصل ✓"; n.saved -> "محفوظة"; else -> "" }
+            if (tag.isNotEmpty()) row.addView(text(14f, th.muted, value = tag).apply { setPadding(dp(10), 0, dp(10), 0) })
+            if (n.secured) row.addView(text(16f, th.muted, value = "🔒"))
+            body.addView(row, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         }
     }
 
     private fun askPassword(ssid: String) {
-        val input = EditText(this).apply {
-            hint = "الباسورد"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        }
-        AlertDialog.Builder(this)
-            .setTitle(ssid)
-            .setView(input)
-            .setPositiveButton("اتصل") { _, _ ->
-                val ok = wifi.connect(ssid, input.text.toString())
-                say(if (ok) "بوصّلك بـ$ssid…" else "ما عرفتش أتصل بـ$ssid.", 4000, speak = false)
+        showSheet("password", ssid) { body ->
+            val input = EditText(this).apply {
+                hint = "الباسورد"
+                setTextColor(th.text)
+                setHintTextColor(th.muted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * TS)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(th.inner); setStroke(dp(1), th.line) }
+                setPadding(dp(18), dp(14), dp(18), dp(14))
             }
-            .setNegativeButton("إلغاء", null)
-            .show()
+            body.addView(input, lp(MATCH_PARENT, WRAP_CONTENT))
+            body.addView(sheetRow(
+                sheetButton("رجوع") { openWifiDialog() },
+                sheetButton("اتصل", primary = true) {
+                    val ok = wifi.connect(ssid, input.text.toString())
+                    say(if (ok) "بوصّلك بـ$ssid…" else "ما عرفتش أتصل بـ$ssid.", 4000, speak = false)
+                    hideSheet()
+                },
+            ), lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
+            input.requestFocus()
+        }
     }
 
-    // ------------------------------------------------------------------ doors dialog
+    // ------------------------------------------------------------------ doors sheet
 
     private fun doorsDialog() {
-        val items = arrayOf("اقفل العربية", "افتح العربية", "افتح الشنطة")
-        AlertDialog.Builder(this)
-            .setTitle("الأبواب والشنطة (والعربية راكنة بس)")
-            .setItems(items) { _, i ->
-                if (!repo.isParked()) { say("مش هينفع دلوقتي — اركن الأول وحط على P."); return@setItems }
-                when (i) {
-                    0 -> control { repo.setDoorsLocked(true) }
-                    1 -> confirm("تفتح العربية؟") { control { repo.setDoorsLocked(false) } }
-                    2 -> confirm("تفتح الشنطة؟") { control { repo.openTrunk() } }
-                }
+        showSheet("doors", "الأبواب والشنطة") { body ->
+            body.addView(text(15f, th.muted, value = "بيشتغلوا والعربية راكنة بس (P والسرعة 0)"))
+            fun guarded(a: () -> Unit) {
+                if (!repo.isParked()) { hideSheet(); say("مش هينفع دلوقتي — اركن الأول وحط على P."); return }
+                a()
             }
-            .setNegativeButton("إلغاء", null)
-            .show()
-    }
-
-    private fun confirm(msg: String, action: () -> Unit) {
-        AlertDialog.Builder(this).setMessage(msg)
-            .setPositiveButton("أيوه") { _, _ -> action() }
-            .setNegativeButton("لأ", null).show()
+            body.addView(sheetRow(
+                sheetButton("🔒  اقفل العربية", primary = true) { guarded { hideSheet(); control { repo.setDoorsLocked(true) } } },
+                sheetButton("🔓  افتح العربية") { guarded { sheetConfirm("تفتح العربية؟") { control { repo.setDoorsLocked(false) } } } },
+            ), lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
+            body.addView(sheetButton("افتح الشنطة") { guarded { sheetConfirm("تفتح الشنطة؟") { control { repo.openTrunk() } } } },
+                lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
     }
 
     private fun render() {
@@ -550,6 +616,15 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Show the new temperature immediately, then send it. */
+    private fun tapTemp(delta: Float) {
+        val c = ((shownC ?: 22f) + delta).coerceIn(CarProps.TEMP_C_MIN, CarProps.TEMP_C_MAX)
+        shownC = c
+        lastRaw = CarProps.tempCToRaw(c)
+        repo.setTemp(c)
+        render()
+    }
+
     private var lastRaw: Float? = null
     private var shownC: Float? = null
 
@@ -576,46 +651,36 @@ class MainActivity : Activity() {
     /** Writes are experimental: ask once per app start before the first command. */
     private fun control(action: () -> Unit) {
         if (repo.writesEnabled) { action(); return }
-        AlertDialog.Builder(this)
-            .setTitle("التحكم في العربية")
-            .setMessage("التحكم لسه تجريبي. كل أمر بيتأكد من العربية بعد ما يتبعت، ولو اترفض هيظهر في «آخر أمر».\n\nتفعّله لحد ما تقفل التطبيق؟")
-            .setPositiveButton("فعّل") { _, _ -> repo.writesEnabled = true; action(); render() }
-            .setNegativeButton("لأ", null)
-            .show()
+        sheetConfirm("تفعّل التحكم في العربية لحد ما تقفل التطبيق؟") { repo.writesEnabled = true; action(); render() }
     }
 
     private fun windowsDialog() {
-        val items = arrayOf(
-            "افتح كل الإزاز", "اقفل كل الإزاز",
-            "افتح قدّام شمال", "اقفل قدّام شمال", "افتح قدّام يمين", "اقفل قدّام يمين",
-            "افتح ورا شمال", "اقفل ورا شمال", "افتح ورا يمين", "اقفل ورا يمين",
-        )
         val all = listOf(
             CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
             CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
         )
-        AlertDialog.Builder(this)
-            .setTitle("الإزاز")
-            .setItems(items) { _, i ->
-                control {
-                    when (i) {
-                        0 -> all.forEach { (a, n) -> repo.setWindow(a, n, 100) }
-                        1 -> all.forEach { (a, n) -> repo.setWindow(a, n, 0) }
-                        else -> {
-                            val (a, n) = all[(i - 2) / 2]
-                            repo.setWindow(a, n, if ((i - 2) % 2 == 0) 100 else 0)
-                        }
-                    }
-                }
+        showSheet("windows", "الإزاز") { body ->
+            body.addView(sheetRow(
+                sheetButton("اقفل الكل") { hideSheet(); control { all.forEach { (a, n) -> repo.setWindow(a, n, 0) } } },
+                sheetButton("افتح الكل", primary = true) { hideSheet(); control { all.forEach { (a, n) -> repo.setWindow(a, n, 100) } } },
+            ))
+            for ((a, n) in all) {
+                body.addView(sheetRow(
+                    text(18f, th.text, value = n),
+                    sheetButton("اقفل") { hideSheet(); control { repo.setWindow(a, n, 0) } },
+                    sheetButton("افتح") { hideSheet(); control { repo.setWindow(a, n, 100) } },
+                ), lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
             }
-            .setNegativeButton("إلغاء", null)
-            .show()
+        }
     }
 
     // ------------------------------------------------------------------ building blocks
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun dpf(v: Float): Float = v * resources.displayMetrics.density
+    /** The head unit has a low density, so everything is scaled up (layout ×UI, text ×TS). */
+    private val UI = 1.3f
+    private val TS = 1.45f
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density * UI).toInt()
+    private fun dpf(v: Float): Float = v * resources.displayMetrics.density * UI
 
     private fun pill(fill: Int, stroke: Int, radius: Float = dpf(22f)) = GradientDrawable().apply {
         cornerRadius = radius
@@ -639,7 +704,7 @@ class MainActivity : Activity() {
         TextView(this).apply {
             text = value
             setTextColor(color)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * TS)
             if (bold) typeface = Typeface.DEFAULT_BOLD
             includeFontPadding = false
         }
@@ -648,7 +713,7 @@ class MainActivity : Activity() {
         text = label
         gravity = Gravity.CENTER
         setTextColor(th.text)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * TS)
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(th.inner)
@@ -689,6 +754,7 @@ class MainActivity : Activity() {
         content.addView(main, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(16) })
         root.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
+        root.addView(buildSheet(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         overlay = buildOverlay()
         root.addView(overlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         render()
@@ -830,10 +896,10 @@ class MainActivity : Activity() {
                 cell.addView(track, lp(MATCH_PARENT, dp(8)).apply { topMargin = dp(8) })
                 r.addView(cell, lp(0, WRAP_CONTENT, 1f).apply { if (i == 1) marginStart = dp(10) })
             }
-            grid.addView(r, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+            grid.addView(r, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(10) })
         }
-        wcard.addView(grid)
-        col.addView(wcard, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        wcard.addView(grid, lp(MATCH_PARENT, 0, 1f))
+        col.addView(wcard, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
         return col
     }
 
@@ -877,10 +943,11 @@ class MainActivity : Activity() {
 
         // temperature: + [value] −  (RTL: first child is on the right)
         val tRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        tRow.addView(roundButton("+") { control { repo.setTemp((shownC ?: 22f) + 1f) } }, lp(dp(52), dp(52)))
+        tRow.addView(roundButton("−") { control { tapTemp(-1f) } }, lp(dp(52), dp(52)))
         tempView = text(52f, th.warm, bold = true).apply { gravity = Gravity.CENTER }
         tRow.addView(tempView, lp(0, WRAP_CONTENT, 1f))
-        tRow.addView(roundButton("−") { control { repo.setTemp((shownC ?: 22f) - 1f) } }, lp(dp(52), dp(52)))
+        tRow.addView(roundButton("+") { control { tapTemp(+1f) } }, lp(dp(52), dp(52)))
+        cl.addView(View(this), lp(1, 0, 1f))   // spread the sections over the card height
         cl.addView(tRow, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
         tempBar = TempBarView(this).apply { knobBorder = th.card or 0xFF000000.toInt() }
         cl.addView(tempBar, lp(MATCH_PARENT, dp(24)).apply { topMargin = dp(12) })
@@ -896,14 +963,16 @@ class MainActivity : Activity() {
         fHead.addView(View(this), lp(0, 1, 1f))
         fanLabel = text(14f, th.text, bold = true)
         fHead.addView(fanLabel)
+        cl.addView(View(this), lp(1, 0, 1f))
         cl.addView(fHead, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
         val fRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fRow.addView(roundButton("+") { control { repo.setFan((num("fan")?.toInt() ?: 0) + 1) } }, lp(dp(44), dp(44)))
+        fRow.addView(roundButton("−") { control { repo.setFan((num("fan")?.toInt() ?: 1) - 1) } }, lp(dp(44), dp(44)))
         fanBars = FanBarsView(this).apply { max = CarProps.FAN_MAX; onColor = th.accent; offColor = th.line }
         fRow.addView(fanBars, lp(0, dp(40), 1f).apply { marginStart = dp(12); marginEnd = dp(12) })
-        fRow.addView(roundButton("−") { control { repo.setFan((num("fan")?.toInt() ?: 1) - 1) } }, lp(dp(44), dp(44)))
+        fRow.addView(roundButton("+") { control { repo.setFan((num("fan")?.toInt() ?: 0) + 1) } }, lp(dp(44), dp(44)))
         cl.addView(fRow, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
-        col.addView(cl, lp(MATCH_PARENT, WRAP_CONTENT))
+        cl.addView(View(this), lp(1, 0, 1f))
+        col.addView(cl, lp(MATCH_PARENT, 0, 1f))
 
         // A/C + recirculation
         val toggles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -917,8 +986,8 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { control { repo.setRecirc(!on("recirc")) } }
         }
-        toggles.addView(acTile, lp(0, dp(68), 1f))
-        toggles.addView(recircTile, lp(0, dp(68), 1f).apply { marginStart = dp(12) })
+        toggles.addView(acTile, lp(0, dp(64), 1f))
+        toggles.addView(recircTile, lp(0, dp(64), 1f).apply { marginStart = dp(12) })
         col.addView(toggles, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
 
         lastCmdView = text(13f, th.muted).apply {
