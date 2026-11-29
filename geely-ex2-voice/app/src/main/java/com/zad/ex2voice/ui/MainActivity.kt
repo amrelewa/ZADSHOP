@@ -73,7 +73,7 @@ class MainActivity : Activity() {
 
         setTile("battery", batteryText())
         val miles = repo.get("driveMileage")
-        val odo = repo.value("odo")
+        val odo = (repo.value("odo") as? Number)?.takeIf { it.toFloat() > 0f } ?: repo.value("bmsOdo")
         val trip = miles[2]?.takeIf { it.error == null }?.value
         setTile("range", fmtInt(repo.value("range"), "%d km (std)") +
             "\nODO ${fmtFloat(odo, "%.0f")} · trip ${fmtFloat(trip, "%.1f")}")

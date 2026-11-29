@@ -52,6 +52,11 @@ object CarProps {
     const val IPK_CHARGING_ENDURANCE_MILEAGE = 0x2140a6ae
     const val IPK_GRAPH_RANGE_OPTION = 0x2140a6a9
     const val DRIVE_MILEAGE = 0x2740a679             // VERIFIED: area 2 = current trip; area 1 = resettable subtotal (not ODO)
+    const val BMSH_BAT_SOE = 0x2140a82b              // state of energy %? (candidate for live battery %)
+    const val VCU_V2X_SOC_DTE = 0x2140b00a           // candidate
+    const val BMSH_TOTAL_ODOMETER = 0x2140a88c       // candidate ODO
+    const val BMSH_PACK_VOLT = 0x2140a837            // pack voltage (for kW display)
+    const val BMSH_BAT_CURRENT = 0x2140a836          // pack current (for kW display)
     const val PERF_ODOMETER = 0x11600204             // standard Android odometer (km) — car shows 1384
 
     // ---------------- READ + WRITE later (climate) ----------------
@@ -118,6 +123,11 @@ object CarProps {
         PropSpec("rangeOption", IPK_GRAPH_RANGE_OPTION, intArrayOf(AREA_GLOBAL), "? IPK_GRAPH_RANGE_OPTION (std/dyn?)"),
         PropSpec("driveMileage", DRIVE_MILEAGE, intArrayOf(1, 2), "DRIVE_MILEAGE (1=subtotal, 2=trip)"),
         PropSpec("odo", PERF_ODOMETER, intArrayOf(AREA_GLOBAL), "? PERF_ODOMETER"),
+        PropSpec("bmsOdo", BMSH_TOTAL_ODOMETER, intArrayOf(AREA_GLOBAL), "? BMSH_TOTAL_ODOMETER"),
+        PropSpec("soe", BMSH_BAT_SOE, intArrayOf(AREA_GLOBAL), "? BMSH_BAT_SOE"),
+        PropSpec("v2xSoc", VCU_V2X_SOC_DTE, intArrayOf(AREA_GLOBAL), "? VCU_V2X_SOC_DTE"),
+        PropSpec("packVolt", BMSH_PACK_VOLT, intArrayOf(AREA_GLOBAL), "? BMSH_PACK_VOLT"),
+        PropSpec("packCurrent", BMSH_BAT_CURRENT, intArrayOf(AREA_GLOBAL), "? BMSH_BAT_CURRENT"),
         PropSpec("brakePedal", BRAKE_PEDAL, intArrayOf(AREA_GLOBAL), "Brake pedal"),
         PropSpec("speed", PERF_VEHICLE_SPEED, intArrayOf(AREA_GLOBAL), "Vehicle speed (m/s)"),
         PropSpec("gear", GEAR_SELECTION, intArrayOf(AREA_GLOBAL), "Gear"),
