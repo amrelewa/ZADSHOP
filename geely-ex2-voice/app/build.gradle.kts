@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 13
-        versionName = "1.3-ui2"
+        versionCode = 14
+        versionName = "1.4-vosk"
     }
 
     signingConfigs {
@@ -64,6 +64,9 @@ dependencies {
     implementation("com.google.android.filament:filament-android:$filament")
     implementation("com.google.android.filament:gltfio-android:$filament")
     implementation("com.google.android.filament:filament-utils-android:$filament")
+    // Offline Arabic speech recognition (no Google services on the head unit)
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
 }
 
 if (!hasPlatformKey) {

@@ -32,11 +32,21 @@ class VoiceController(context: Context) {
     var listener: Listener? = null
 
     private var recognizer: SpeechRecognizer? = null
+    /** Offline fallback when the head unit has no system recognizer. */
+    val vosk = VoskEngine(context)
     private var tts: TextToSpeech? = null
     @Volatile var ttsReady = false
         private set
     var ttsStatus = "TTS: starting"
         private set
+
+    /** Human-readable recognizer status for the ⚙️ menu. */
+    val sttStatus: String get() = when {
+        recognitionAvailable -> "التعرّف على الكلام: خدمة النظام"
+        vosk.hasModel -> "التعرّف على الكلام: Vosk (من غير نت) ✓"
+        vosk.downloading -> "التعرّف على الكلام: بينزّل الموديل…"
+        else -> "التعرّف على الكلام: محتاج تنزّل موديل الصوت"
+    }
 
     val recognitionAvailable: Boolean
         get() = try { SpeechRecognizer.isRecognitionAvailable(ctx) } catch (t: Throwable) { false }
@@ -67,6 +77,7 @@ class VoiceController(context: Context) {
     }
 
     fun stop() {
+        vosk.stop()
         try { recognizer?.destroy() } catch (_: Throwable) {}
         recognizer = null
         try { tts?.stop(); tts?.shutdown() } catch (_: Throwable) {}
@@ -85,7 +96,13 @@ class VoiceController(context: Context) {
     fun listen() {
         try { tts?.stop() } catch (_: Throwable) {}
         if (!recognitionAvailable) {
-            listener?.onError("مفيش خدمة تعرّف على الكلام على الشاشة دي")
+            val l = listener ?: return
+            vosk.listen(object : VoskEngine.Listener {
+                override fun onListening(active: Boolean) = l.onListening(active)
+                override fun onPartial(text: String) = l.onPartial(text)
+                override fun onHeard(text: String) = l.onHeard(text)
+                override fun onError(message: String) = l.onError(message)
+            })
             return
         }
         try {

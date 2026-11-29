@@ -295,6 +295,18 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun downloadVoiceModel() {
+        if (voice.vosk.downloading) { say("التنزيل شغّال بالفعل…", 3000, speak = false); return }
+        if (!wifi.isEnabled || wifi.currentSsid() == null) {
+            say("لازم تكون متوصل بالواي فاي عشان أنزّل موديل الصوت.", 5000, speak = false); return
+        }
+        say("بنزّل موديل الصوت… ده هياخد شوية.", 5000, speak = false)
+        voice.vosk.download(
+            progress = { p -> say("بنزّل موديل الصوت… $p٪", 60_000, speak = false) },
+            done = { ok, msg -> say(if (ok) "$msg دوس زرار الكلام وكلّمني." else msg, 8000, speak = false) },
+        )
+    }
+
     private fun fmtC(c: Float) = if (c % 1f == 0f) c.toInt().toString() else String.format(Locale.US, "%.1f", c)
 
     private fun greet(name: String) {
@@ -603,7 +615,7 @@ class MainActivity : Activity() {
         // maintenance overlay
         if (overlay.visibility == View.VISIBLE) {
             statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
-                "   |   ${voice.ttsStatus} · STT ${if (voice.recognitionAvailable) "ok" else "none"} · ${avatar.status}" +
+                "   |   ${voice.ttsStatus} · ${voice.sttStatus} · ${avatar.status}" +
                 (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
                 (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
             if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
@@ -802,6 +814,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 5, 4, "اختبار الصوت (زي زرار الدريكسيون)")
         m.menu.add(0, 6, 5, "حالة الصوت")
         m.menu.add(0, 7, 6, "حالة الأفاتار / إعادة تجربة الـ3D")
+        if (!voice.recognitionAvailable && !voice.vosk.hasModel) m.menu.add(0, 8, 7, "تنزيل موديل الصوت (حوالي 300 ميجا)")
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showPanel(ctrlScroll)
@@ -809,7 +822,8 @@ class MainActivity : Activity() {
                 3 -> { repo.writesEnabled = !repo.writesEnabled; render() }
                 5 -> voice.listen()
                 7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
-                6 -> say("${voice.ttsStatus} · التعرّف على الكلام: ${if (voice.recognitionAvailable) "متاح" else "مش متاح"} · ${repo.voiceKeyStatus}", 9000, speak = false)
+                6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
+                8 -> downloadVoiceModel()
                 4 -> {
                     val order = listOf(null, WeatherView.Mode.SUN, WeatherView.Mode.CLOUD, WeatherView.Mode.RAIN, WeatherView.Mode.NIGHT)
                     weatherOverride = order[(order.indexOf(weatherOverride) + 1) % order.size]
