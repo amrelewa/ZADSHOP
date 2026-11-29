@@ -285,6 +285,9 @@ class WindowSliderView(context: Context, private val label: String) : View(conte
     var glassColor: Int = 0xFF3FB8FF.toInt()
     var textColor: Int = Color.WHITE
     var mutedColor: Int = 0xFFB0BECC.toInt()
+    /** Texts (set from the app language). */
+    var closedText: String = "مقفول"
+    var percentSign: String = "٪"
     /** Mirror the slanted edge for right-side windows. */
     var slantRight = false
 
@@ -341,7 +344,7 @@ class WindowSliderView(context: Context, private val label: String) : View(conte
         p.color = textColor
         p.textSize = 28f * density
         p.isFakeBoldText = true
-        c.drawText(if (pos <= 2) "مقفول" else "$pos٪", width / 2f, height - 8f * density, p)
+        c.drawText(if (pos <= 2) closedText else "$pos$percentSign", width / 2f, height - 8f * density, p)
         p.isFakeBoldText = false
     }
 

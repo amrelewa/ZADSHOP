@@ -647,7 +647,7 @@ class MainActivity : Activity() {
         val fan = num("fan")?.toInt() ?: 0
         val ac = on("acOn")
         val hvacOn = fan > 0 || ac
-        powerChip.text = Lang.t(if (hvacOn) "شغّال" else "مقفول")
+        powerChip.text = if (hvacOn) tr("شغّال", "On") else tr("مقفول", "Off")
         powerChip.background = pill(if (hvacOn) th.accent else Color.TRANSPARENT, if (hvacOn) th.accent else th.line)
         powerChip.setTextColor(if (hvacOn) 0xFF04121F.toInt() else th.text)
 
@@ -970,6 +970,8 @@ class MainActivity : Activity() {
         )
         names.forEachIndexed { i, (area, short, full) ->
             val v = WindowSliderView(this, Lang.t(short)).apply {
+                closedText = tr("مقفول", "Closed")
+                percentSign = tr("٪", "%")
                 frameColor = th.line or 0x40000000
                 glassColor = th.accent
                 textColor = th.text
