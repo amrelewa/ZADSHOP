@@ -50,6 +50,9 @@ object IntentParser {
     private fun has(t: String, vararg words: String) = words.any { t.contains(it) }
 
     fun parse(raw: String): Intent {
+        val latin = raw.count { it in 'a'..'z' || it in 'A'..'Z' }
+        val arabic = raw.count { it in '\u0600'..'\u06FF' }
+        if (latin > arabic) return parseEnglish(raw)
         val t = normalize(raw)
 
         // status (before greeting so "قولي البطاريه كام" isn't a greeting)
@@ -127,6 +130,67 @@ object IntentParser {
             if (has(t, "وطي", "قلل", "هدي")) return Intent.FanDown
             if (has(t, "اقفل", "طفي", "وقف")) return Intent.Climate(false)
             if (has(t, "شغل", "افتح", "ولع")) return Intent.Climate(true)
+        }
+        return Intent.Unknown(raw)
+    }
+
+    private val enNumbers = mapOf(
+        "sixteen" to 16, "seventeen" to 17, "eighteen" to 18, "nineteen" to 19, "twenty" to 20, "thirty" to 30,
+        "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9,
+    )
+
+    /** "twenty two" → 22, "eighteen" → 18, "22" → 22 (16..32 only). */
+    private fun enTemp(t: String): Float? {
+        Regex("\\b(1[6-9]|2\\d|3[0-2])(?:\\.(5))?\\b").find(t)?.let {
+            return it.groupValues[1].toFloat() + if (it.groupValues[2].isNotEmpty()) 0.5f else 0f
+        }
+        val w = t.split(Regex("[^a-z]+")).filter { it.isNotBlank() }
+        for (i in w.indices) {
+            val n = enNumbers[w[i]] ?: continue
+            if (n == 20 || n == 30) {
+                val next = w.getOrNull(i + 1)?.let { enNumbers[it] }
+                val v = if (next != null && next < 10) n + next else n
+                if (v in 16..32) return v.toFloat()
+            } else if (n in 16..19) return n.toFloat()
+        }
+        return null
+    }
+
+    fun parseEnglish(raw: String): Intent {
+        val t = raw.lowercase().replace("a/c", "ac").replace("a c ", "ac ").replace("wi-fi", "wifi").replace("wi fi", "wifi")
+        fun has(vararg w: String) = w.any { Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(t) }
+        val off = has("off", "stop", "disable")
+
+        Regex("\\b(?:say hello to|say hi to|hello|hi|welcome|greet)\\s+([a-z]+)").find(t)?.let {
+            val name = it.groupValues[1]
+            if (name !in setOf("the", "to", "my", "everyone")) return Intent.Greet(name.replaceFirstChar { c -> c.uppercase() })
+        }
+        if (has("battery", "range") || t.contains("how much")) return Intent.Status
+        if (has("wifi")) {
+            Regex("connect (?:to )?(?:the )?(?:wifi )?(.+)$").find(t)?.let { m ->
+                val name = m.groupValues[1].replace(Regex("^(wifi|network|hotspot)\\s*"), "").trim()
+                if (name.isNotBlank() && name != "wifi") return Intent.WifiConnect(name)
+            }
+            return Intent.Wifi(!off)
+        }
+        Regex("connect (?:to )?(?:my )?(?:hotspot |network )?(.+)$").find(t)?.let { return Intent.WifiConnect(it.groupValues[1].trim()) }
+        if (has("trunk", "boot")) return Intent.Trunk
+        if (has("door", "doors", "car") && has("lock", "unlock")) return Intent.Doors(has("lock") && !has("unlock"))
+        if (has("window", "windows")) {
+            val which = when { has("driver") -> "driver"; has("passenger") -> "passenger"; has("rear", "back") -> "rear"; else -> null }
+            if (has("close", "up")) return Intent.Windows(false, which)
+            if (has("open", "down")) return Intent.Windows(true, which)
+        }
+        if (has("recirculation", "recirculate", "recirc")) return Intent.Recirc(!off)
+        if (has("compressor")) return Intent.Ac(!off)
+        enTemp(t)?.let { c -> if (has("temperature", "temp", "degrees", "set", "make", "climate")) return Intent.SetTemp(c) }
+        if (has("warmer", "hotter") || (has("temperature") && has("up", "increase", "raise"))) return Intent.TempUp
+        if (has("colder", "cooler") || (has("temperature") && has("down", "decrease", "lower"))) return Intent.TempDown
+        if (has("fan", "climate", "air", "conditioning", "ac")) {
+            if (has("up", "increase", "higher", "more", "stronger")) return Intent.FanUp
+            if (has("down", "decrease", "lower", "less", "weaker")) return Intent.FanDown
+            if (off) return Intent.Climate(false)
+            if (has("on", "start")) return Intent.Climate(true)
         }
         return Intent.Unknown(raw)
     }

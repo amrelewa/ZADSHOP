@@ -22,7 +22,7 @@ import java.util.zip.ZipInputStream
  * SpeechRecognizer (no Google). The model (~300 MB) is downloaded once from the ⚙️ menu,
  * or can be copied to /sdcard/EX2Voice/vosk-ar/.
  */
-class VoskEngine(context: Context) {
+class VoskEngine(context: Context, val lang: String = "ar") {
 
     interface Listener {
         fun onListening(active: Boolean)
@@ -39,8 +39,8 @@ class VoskEngine(context: Context) {
     @Volatile var downloading = false
         private set
 
-    private val internalDir = File(ctx.filesDir, "vosk-ar")
-    private val sdcardDir = File("/sdcard/EX2Voice/vosk-ar")
+    private val internalDir = File(ctx.filesDir, "vosk-$lang")
+    private val sdcardDir = File("/sdcard/EX2Voice/vosk-$lang")
 
     /** A model folder is valid when it contains "am" and "conf". */
     private fun valid(d: File) = File(d, "am").isDirectory && File(d, "conf").isDirectory
@@ -64,9 +64,9 @@ class VoskEngine(context: Context) {
         Thread {
             var ok = false
             var msg: String
-            val zip = File(ctx.cacheDir, "vosk-ar.zip")
+            val zip = File(ctx.cacheDir, "vosk-$lang.zip")
             try {
-                val conn = URL(MODEL_URL).openConnection() as HttpURLConnection
+                val conn = URL(if (lang == "en") MODEL_URL_EN else MODEL_URL).openConnection() as HttpURLConnection
                 conn.connectTimeout = 15000
                 conn.readTimeout = 30000
                 val total = conn.contentLengthLong
@@ -87,7 +87,7 @@ class VoskEngine(context: Context) {
                         }
                     }
                 }
-                val tmp = File(ctx.filesDir, "vosk-ar.tmp")
+                val tmp = File(ctx.filesDir, "vosk-$lang.tmp")
                 tmp.deleteRecursively()
                 ZipInputStream(zip.inputStream().buffered()).use { zin ->
                     while (true) {
@@ -118,6 +118,15 @@ class VoskEngine(context: Context) {
 
     /** Command words for a grammar-restricted second recognizer (much more accurate for commands). */
     private val grammar: String by lazy {
+        if (lang == "en") return@lazy org.json.JSONArray(listOf(
+            "turn", "on", "off", "the", "a", "c", "ac", "air", "conditioning", "climate", "fan", "up", "down",
+            "increase", "decrease", "set", "temperature", "to", "degrees", "warmer", "colder", "hotter", "cooler",
+            "open", "close", "window", "windows", "all", "driver", "passenger", "rear", "recirculation",
+            "wifi", "wi", "fi", "connect", "battery", "range", "how", "much", "trunk",
+            "say", "hello", "hi", "welcome", "greet",
+            "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "one", "two", "three", "four",
+            "five", "six", "seven", "eight", "nine", "[unk]",
+        )).toString()
         val words = listOf(
             "شغل", "شغّل", "اقفل", "افتح", "طفي", "وقف", "علي", "زود", "وطي", "قلل", "خلي", "خليها", "اجعل",
             "التكييف", "تكييف", "المكيف", "المروحه", "المروحة", "الهوا", "الهواء", "الحراره", "الحرارة", "درجه", "درجة",
@@ -227,5 +236,7 @@ class VoskEngine(context: Context) {
         const val TAG = "EX2Vosk"
         /** Arabic model (MGB2 broadcast data — covers MSA and dialects). */
         const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip"
+        /** Small US-English model (~40 MB) — usually much more accurate than the Arabic one. */
+        const val MODEL_URL_EN = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
     }
 }

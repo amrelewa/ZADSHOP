@@ -24,6 +24,8 @@ import android.widget.TextView
 import com.zad.ex2voice.car.CarProps
 import com.zad.ex2voice.car.VehicleRepository
 import com.zad.ex2voice.voice.IntentParser
+import com.zad.ex2voice.voice.Lang
+import com.zad.ex2voice.voice.Lang.tr
 import com.zad.ex2voice.voice.VoiceController
 import com.zad.ex2voice.voice.WifiController
 import android.widget.EditText
@@ -118,6 +120,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = VehicleRepository(this)
+        Lang.load(this)
         computeDayNight()
         setContentView(buildUi())
         repo.addListener(onUpdate)
@@ -137,7 +140,7 @@ class MainActivity : Activity() {
         }
         registerReceiver(voiceKeyReceiver, android.content.IntentFilter(ECARX_VOICE_ACTION))
         repo.onCommandResult = { label, ok ->
-            if (!ok) say("معلش، العربية ما استجابتش لـ«$label».")
+            if (!ok) say(tr("معلش، العربية ما استجابتش لـ«$label».", "Sorry, the car didn't respond to \"$label\"."))
         }
         repo.start()
         handler.post(tick)
@@ -204,7 +207,8 @@ class MainActivity : Activity() {
     private fun num(key: String): Number? = repo.value(key) as? Number
     private fun on(key: String): Boolean = repo.value(key).let { it == true || (it as? Number)?.toInt() == 1 }
 
-    private fun say(text: String, ms: Long = 6000, speak: Boolean = true) {
+    private fun say(arText: String, ms: Long = 6000, speak: Boolean = true) {
+        val text = Lang.t(arText)
         bubbleOverride = text
         bubbleUntil = System.currentTimeMillis() + ms
         if (speak && ::voice.isInitialized && voice.ttsReady) {
@@ -254,23 +258,23 @@ class MainActivity : Activity() {
             is IntentParser.Intent.Greet -> greet(intent.name)
             is IntentParser.Intent.SetTemp -> {
                 repo.setTemp(intent.c)
-                say("تمام، خلّيت الحرارة ${fmtC(intent.c)} درجة.")
+                say(tr("تمام، خلّيت الحرارة ${fmtC(intent.c)} درجة.", "Okay, temperature set to ${fmtC(intent.c)}°."))
             }
             IntentParser.Intent.TempUp -> {
                 val c = ((shownC ?: 22f) + 1f).coerceAtMost(CarProps.TEMP_C_MAX)
-                repo.setTemp(c); say("تمام، دفّيت التكييف لـ${fmtC(c)}.")
+                repo.setTemp(c); say(tr("تمام، دفّيت التكييف لـ${fmtC(c)}.", "Warmer — ${fmtC(c)}°."))
             }
             IntentParser.Intent.TempDown -> {
                 val c = ((shownC ?: 22f) - 1f).coerceAtLeast(CarProps.TEMP_C_MIN)
-                repo.setTemp(c); say("تمام، برّدت التكييف لـ${fmtC(c)}.")
+                repo.setTemp(c); say(tr("تمام، برّدت التكييف لـ${fmtC(c)}.", "Cooler — ${fmtC(c)}°."))
             }
             IntentParser.Intent.FanUp -> {
                 val f = ((num("fan")?.toInt() ?: 0) + 1).coerceAtMost(CarProps.FAN_MAX)
-                repo.setFan(f); say("تمام، علّيت التكييف على $f.")
+                repo.setFan(f); say(tr("تمام، علّيت التكييف على $f.", "Fan up to $f."))
             }
             IntentParser.Intent.FanDown -> {
                 val f = ((num("fan")?.toInt() ?: 2) - 1).coerceAtLeast(CarProps.FAN_MIN)
-                repo.setFan(f); say("تمام، وطّيت التكييف على $f.")
+                repo.setFan(f); say(tr("تمام، وطّيت التكييف على $f.", "Fan down to $f."))
             }
             is IntentParser.Intent.Climate -> {
                 repo.setPower(intent.on); say(if (intent.on) "حاضر، شغّلت التكييف." else "حاضر، قفلت التكييف.")
@@ -294,7 +298,8 @@ class MainActivity : Activity() {
             is IntentParser.Intent.Doors -> {
                 val locked = repo.get("doorLock").values.filter { it.error == null && it.value is Number }
                     .let { l -> l.isNotEmpty() && l.all { (it.value as Number).toInt() == 1 } }
-                say("العربية بتقفل وتفتح الأبواب لوحدها. دلوقتي الأبواب ${if (locked) "مقفولة" else "مفتوحة"}.")
+                say(tr("العربية بتقفل وتفتح الأبواب لوحدها. دلوقتي الأبواب ${if (locked) "مقفولة" else "مفتوحة"}.",
+                    "The car locks and unlocks the doors by itself. They are ${if (locked) "locked" else "unlocked"} now."))
             }
             IntentParser.Intent.Trunk -> {
                 if (!repo.isParked()) say("مش هينفع أفتح الشنطة والعربية مش راكنة.")
@@ -308,11 +313,11 @@ class MainActivity : Activity() {
             IntentParser.Intent.Status -> {
                 val pct = num("socPct")?.toFloat()?.takeIf { it in 1f..100f }
                 val parts = mutableListOf<String>()
-                pct?.let { parts += String.format(Locale.US, "البطارية %.0f في المية", it) }
-                num("range")?.let { parts += "فاضل ${it.toInt()} كيلو" }
-                say(if (parts.isEmpty()) "مش قادر أقرا البطارية دلوقتي." else parts.joinToString(" و") + ".")
+                pct?.let { parts += String.format(Locale.US, tr("البطارية %.0f في المية", "Battery is at %.0f percent"), it) }
+                num("range")?.let { parts += tr("فاضل ${it.toInt()} كيلو", "${it.toInt()} kilometers left") }
+                say(if (parts.isEmpty()) "مش قادر أقرا البطارية دلوقتي." else parts.joinToString(tr(" و", ", ")) + ".")
             }
-            is IntentParser.Intent.Unknown -> say("سمعتك بتقول «${intent.text}»، بس لسه مش فاهم الأمر ده.")
+            is IntentParser.Intent.Unknown -> say(tr("سمعتك بتقول «${intent.text}»، بس لسه مش فاهم الأمر ده.", "I heard \"${intent.text}\" but I don't know that command yet."))
         }
     }
 
@@ -374,7 +379,7 @@ class MainActivity : Activity() {
         val fem = IntentParser.isFemale(name)
         avatar.waving = true
         handler.postDelayed({ avatar.waving = false }, 5000)
-        say("أهلاً وسهلاً يا $name، إزيك؟ ${if (fem) "نوّرتي" else "نوّرت"} العربية!", 7000)
+        say(tr("أهلاً وسهلاً يا $name، إزيك؟ ${if (fem) "نوّرتي" else "نوّرت"} العربية!", "Welcome, $name! How are you? Glad to have you in the car!"), 7000)
     }
 
     private fun connectByVoice(name: String) {
@@ -434,7 +439,7 @@ class MainActivity : Activity() {
 
     private fun showSheet(kind: String, title: String, build: (LinearLayout) -> Unit) {
         sheetKind = kind
-        sheetTitle.text = title
+        sheetTitle.text = Lang.t(title)
         sheetBody.removeAllViews()
         build(sheetBody)
         sheetScrim.visibility = View.VISIBLE
@@ -455,7 +460,7 @@ class MainActivity : Activity() {
     }
 
     private fun sheetButton(label: String, primary: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
-        text = label
+        text = Lang.t(label)
         gravity = Gravity.CENTER
         setTextColor(if (primary) 0xFF04121F.toInt() else th.text)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * TS)
@@ -585,8 +590,9 @@ class MainActivity : Activity() {
     private fun render() {
         if (!::clockView.isInitialized) return
         val now = Date()
-        clockView.text = SimpleDateFormat("h:mm", Locale("ar", "EG")).format(now)
-        dateView.text = SimpleDateFormat("EEEE d MMMM", Locale("ar", "EG")).format(now)
+        val loc = if (Lang.en) Locale.US else Locale("ar", "EG")
+        clockView.text = SimpleDateFormat("h:mm", loc).format(now)
+        dateView.text = SimpleDateFormat("EEEE d MMMM", loc).format(now)
 
         val mode = weatherOverride ?: if (isNight) WeatherView.Mode.NIGHT else WeatherView.Mode.SUN
         weather.mode = mode
@@ -595,7 +601,7 @@ class MainActivity : Activity() {
             WeatherView.Mode.SUN -> "مشمس"; WeatherView.Mode.CLOUD -> "غيوم"
             WeatherView.Mode.RAIN -> "مطر"; WeatherView.Mode.NIGHT -> "ليل"
         }
-        skyLine.text = modeName + (outside?.let { String.format(Locale.US, " · برّه %.0f°", it) } ?: "")
+        skyLine.text = Lang.t(modeName) + (outside?.let { String.format(Locale.US, tr(" · برّه %.0f°", " · outside %.0f°"), it) } ?: "")
         wifiChip.text = wifiText()
 
         // battery / range
@@ -611,8 +617,8 @@ class MainActivity : Activity() {
         rangeView.text = num("range")?.let { String.format(Locale.US, "%d", it.toInt()) } ?: "–"
         val odo = num("odo")?.takeIf { it.toFloat() > 0f } ?: num("bmsOdo")
         val trip = repo.get("driveMileage")[2]?.takeIf { it.error == null }?.value as? Number
-        odoView.text = "العداد ${odo?.let { String.format(Locale.US, "%.0f", it.toFloat()) } ?: "–"}" +
-            "  ·  الرحلة ${trip?.let { String.format(Locale.US, "%.1f", it.toFloat()) } ?: "–"}"
+        odoView.text = tr("العداد ", "ODO ") + (odo?.let { String.format(Locale.US, "%.0f", it.toFloat()) } ?: "–") +
+            tr("  ·  الرحلة ", "  ·  Trip ") + (trip?.let { String.format(Locale.US, "%.1f", it.toFloat()) } ?: "–")
         outsideView.text = outside?.let { String.format(Locale.US, "%.0f°", it) } ?: "–"
 
         // doors (verified: 1 locked, 0 unlocked)
@@ -620,10 +626,10 @@ class MainActivity : Activity() {
         val perDoor = repo.get("doorLock").values.filter { it.error == null && it.value is Number }
         doorsView.text = when {
             perDoor.isEmpty() -> "–"
-            perDoor.all { (it.value as Number).toInt() == 1 } -> "مقفولة"
-            perDoor.none { (it.value as Number).toInt() == 1 } -> "مفتوحة"
+            perDoor.all { (it.value as Number).toInt() == 1 } -> Lang.t("مقفولة")
+            perDoor.none { (it.value as Number).toInt() == 1 } -> Lang.t("مفتوحة")
             else -> perDoor.filter { (it.value as Number).toInt() != 1 }
-                .joinToString("، ") { doorNames[it.areaId] ?: "?" } + " مفتوح"
+                .joinToString(tr("، ", ", ")) { Lang.t(doorNames[it.areaId] ?: "?") } + tr(" مفتوح", " open")
         }
 
         // windows (0 closed … 100 open)
@@ -634,14 +640,14 @@ class MainActivity : Activity() {
             if (v > 2) anyOpen = true
             slider.position = v
         }
-        windowsStatus.text = if (anyOpen) "فيه إزاز مفتوح" else "كله مقفول"
+        windowsStatus.text = Lang.t(if (anyOpen) "فيه إزاز مفتوح" else "كله مقفول")
         windowsStatus.setTextColor(if (anyOpen) th.warm else th.good)
 
         // climate
         val fan = num("fan")?.toInt() ?: 0
         val ac = on("acOn")
         val hvacOn = fan > 0 || ac
-        powerChip.text = if (hvacOn) "شغّال" else "مقفول"
+        powerChip.text = Lang.t(if (hvacOn) "شغّال" else "مقفول")
         powerChip.background = pill(if (hvacOn) th.accent else Color.TRANSPARENT, if (hvacOn) th.accent else th.line)
         powerChip.setTextColor(if (hvacOn) 0xFF04121F.toInt() else th.text)
 
@@ -664,11 +670,11 @@ class MainActivity : Activity() {
         bubble.text = if (bubbleOverride != null && nowMs < bubbleUntil) bubbleOverride else {
             bubbleOverride = null
             val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            val greet = if (h in 5..11) "صباح الخير" else "مساء الخير"
+            val greet = Lang.t(if (h in 5..11) "صباح الخير" else "مساء الخير")
             val parts = mutableListOf<String>()
-            pct?.let { parts += String.format(Locale.US, "البطارية %.0f٪", it) }
-            num("range")?.let { parts += "فاضل ${it.toInt()} كم" }
-            if (parts.isEmpty()) "$greet!" else "$greet! " + parts.joinToString(" و") + "."
+            pct?.let { parts += String.format(Locale.US, tr("البطارية %.0f٪", "battery %.0f%%"), it) }
+            num("range")?.let { parts += tr("فاضل ${it.toInt()} كم", "${it.toInt()} km left") }
+            if (parts.isEmpty()) "$greet!" else "$greet! " + parts.joinToString(tr(" و", ", ")) + "."
         }
 
         // maintenance overlay
@@ -710,10 +716,10 @@ class MainActivity : Activity() {
     private fun wifiText(): String = try {
         @Suppress("DEPRECATION")
         val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-        if (!wm.isWifiEnabled) "واي فاي مقفول" else {
+        if (!wm.isWifiEnabled) Lang.t("واي فاي مقفول") else {
             @Suppress("DEPRECATION")
             val ssid = wm.connectionInfo?.ssid?.trim('"')
-            if (ssid.isNullOrBlank() || ssid == "<unknown ssid>") "واي فاي · مش متوصل" else ssid
+            if (ssid.isNullOrBlank() || ssid == "<unknown ssid>") Lang.t("واي فاي · مش متوصل") else ssid
         }
     } catch (t: Throwable) { "واي فاي" }
 
@@ -773,7 +779,7 @@ class MainActivity : Activity() {
 
     private fun text(sizeSp: Float, color: Int = th.text, bold: Boolean = false, value: String = "–") =
         TextView(this).apply {
-            text = value
+            text = Lang.t(value)
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * TS)
             if (bold) typeface = Typeface.DEFAULT_BOLD
@@ -866,15 +872,16 @@ class MainActivity : Activity() {
 
     private fun settingsMenu(anchor: View) {
         val m = PopupMenu(this, anchor)
-        m.menu.add(0, 1, 0, "التحكم والسجل (صيانة)")
-        m.menu.add(0, 2, 1, "Diagnostics")
-        m.menu.add(0, 3, 2, if (repo.writesEnabled) "إيقاف التحكم" else "تفعيل التحكم")
-        m.menu.add(0, 4, 3, "غيّر الجو (تجربة)")
-        m.menu.add(0, 5, 4, "اختبار الصوت (زي زرار الدريكسيون)")
-        m.menu.add(0, 6, 5, "حالة الصوت")
-        m.menu.add(0, 7, 6, "حالة الأفاتار / إعادة تجربة الـ3D")
-        if (!voice.recognitionAvailable && !voice.vosk.hasModel) m.menu.add(0, 8, 7, "تنزيل موديل الصوت (حوالي 300 ميجا)")
-        if (voice.vosk.hasModel) m.menu.add(0, 9, 8, "مصدر المايك: ${voice.vosk.sourceName} (دوس للتغيير)")
+        m.menu.add(0, 1, 0, Lang.t("التحكم والسجل (صيانة)"))
+        m.menu.add(0, 2, 1, Lang.t("Diagnostics"))
+        m.menu.add(0, 3, 2, Lang.t(if (repo.writesEnabled) "إيقاف التحكم" else "تفعيل التحكم"))
+        m.menu.add(0, 10, 9, if (Lang.en) "اللغة: العربية" else "Language: English")
+        m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
+        m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
+        m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))
+        m.menu.add(0, 7, 6, Lang.t("حالة الأفاتار / إعادة تجربة الـ3D"))
+        if (!voice.recognitionAvailable && !voice.vosk.hasModel) m.menu.add(0, 8, 7, tr("تنزيل موديل الصوت (حوالي 300 ميجا)", "Download English voice model (~40 MB)"))
+        if (voice.vosk.hasModel) m.menu.add(0, 9, 8, tr("مصدر المايك: ${voice.vosk.sourceName} (دوس للتغيير)", "Mic source: ${voice.vosk.sourceName} (tap to change)"))
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showPanel(ctrlScroll)
@@ -884,6 +891,12 @@ class MainActivity : Activity() {
                 7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
                 6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
                 8 -> downloadVoiceModel()
+                10 -> {
+                    Lang.set(this, !Lang.en)
+                    voice.applyLanguage()
+                    setContentView(buildUi())
+                    render()
+                }
                 9 -> say("مصدر المايك بقى ${voice.vosk.nextSource()}. جرّب «اختبار الصوت» وشوف الشرطات بتتحرك مع صوتك.", 7000, speak = false)
                 4 -> {
                     val order = listOf(null, WeatherView.Mode.SUN, WeatherView.Mode.CLOUD, WeatherView.Mode.RAIN, WeatherView.Mode.NIGHT)
@@ -956,7 +969,7 @@ class MainActivity : Activity() {
             Triple(CarProps.AREA_WIN_RL, "ورا ش", "ورا شمال"), Triple(CarProps.AREA_WIN_RR, "ورا ي", "ورا يمين"),
         )
         names.forEachIndexed { i, (area, short, full) ->
-            val v = WindowSliderView(this, short).apply {
+            val v = WindowSliderView(this, Lang.t(short)).apply {
                 frameColor = th.line or 0x40000000
                 glassColor = th.accent
                 textColor = th.text

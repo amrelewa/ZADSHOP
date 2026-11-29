@@ -33,8 +33,21 @@ class VoiceController(context: Context) {
     var listener: Listener? = null
 
     private var recognizer: SpeechRecognizer? = null
-    /** Offline fallback when the head unit has no system recognizer. */
-    val vosk = VoskEngine(context)
+    /** Offline fallback when the head unit has no system recognizer — one model per language. */
+    private val voskAr = VoskEngine(context, "ar")
+    private val voskEn = VoskEngine(context, "en")
+    val vosk: VoskEngine get() = if (Lang.en) voskEn else voskAr
+    private var ttsInstance: TextToSpeech? = null
+
+    /** Re-apply the app language to the voice (TTS locale). */
+    fun applyLanguage() {
+        val t = ttsInstance ?: return
+        val langs = if (Lang.en) listOf(Locale.US, Locale.UK, Locale.ENGLISH)
+            else listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar"))
+        val chosen = langs.firstOrNull { t.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }
+        if (chosen != null) { t.language = chosen; ttsReady = true; ttsStatus = "TTS: ${t.defaultEngine} $chosen" }
+        else { ttsReady = false; ttsStatus = "TTS: no ${if (Lang.en) "English" else "Arabic"} voice" }
+    }
     private var tts: TextToSpeech? = null
     @Volatile var ttsReady = false
         private set
@@ -56,11 +69,13 @@ class VoiceController(context: Context) {
         tts = TextToSpeech(ctx) { status ->
             if (status != TextToSpeech.SUCCESS) { ttsStatus = "TTS: engine failed ($status)"; return@TextToSpeech }
             val t = tts ?: return@TextToSpeech
-            val langs = listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar"))
+            val langs = if (Lang.en) listOf(Locale.US, Locale.UK, Locale.ENGLISH)
+                else listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar"))
             val chosen = langs.firstOrNull {
                 val r = t.isLanguageAvailable(it)
                 r >= TextToSpeech.LANG_AVAILABLE
             }
+            ttsInstance = t
             if (chosen != null) {
                 t.language = chosen
                 ttsReady = true
@@ -78,7 +93,7 @@ class VoiceController(context: Context) {
     }
 
     fun stop() {
-        vosk.stop()
+        voskAr.stop(); voskEn.stop()
         try { recognizer?.destroy() } catch (_: Throwable) {}
         recognizer = null
         try { tts?.stop(); tts?.shutdown() } catch (_: Throwable) {}
@@ -137,8 +152,8 @@ class VoiceController(context: Context) {
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Lang.en) "en-US" else "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (Lang.en) "en-US" else "ar-EG")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
