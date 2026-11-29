@@ -443,6 +443,23 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ in-app sheet (glass panel)
 
     private lateinit var sheetScrim: FrameLayout
+    private var rootFrame: FrameLayout? = null
+    private var browser: BrowserPanel? = null
+
+    /** In-app browser over everything (video covered while moving, audio continues). */
+    private fun openBrowser(url: String = "https://m.youtube.com") {
+        val root = rootFrame ?: return
+        if (browser == null) {
+            val b = BrowserPanel(this, { dp(it) }, TS, th.accent) {
+                browser?.let { root.removeView(it) }
+                browser = null
+            }
+            browser = b
+            root.addView(b, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        browser?.load(url)
+        render()
+    }
     private lateinit var sheetTitle: TextView
     private lateinit var sheetBody: LinearLayout
     private var sheetKind = ""
@@ -494,6 +511,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            browser != null -> browser?.close()
             ::sheetScrim.isInitialized && sheetScrim.visibility == View.VISIBLE -> hideSheet()
             ::overlay.isInitialized && overlay.visibility == View.VISIBLE -> showPanel(null)
             else -> @Suppress("DEPRECATION") super.onBackPressed()
@@ -630,6 +648,8 @@ class MainActivity : Activity() {
 
     private fun render() {
         if (!::clockView.isInitialized) return
+        // Browser: hide the video above ~5 km/h (audio keeps playing).
+        browser?.setMoving(((repo.value("speed") as? Number)?.toFloat() ?: 0f) > 1.4f)
         val now = Date()
         val loc = if (Lang.en) Locale.US else Locale("ar", "EG")
         clockView.text = SimpleDateFormat("h:mm", loc).format(now)
@@ -896,6 +916,7 @@ class MainActivity : Activity() {
         root.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         root.addView(buildSheet(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        rootFrame = root
         overlay = buildOverlay()
         root.addView(overlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         render()
@@ -923,6 +944,12 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { openWifiDialog() }
         }
+        bar.addView(text(15f, Color.WHITE, bold = true, value = "▶ YouTube").apply {
+            background = GradientDrawable().apply { cornerRadius = dpf(22f); setColor(0xCCE5484D.toInt()) }
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            isClickable = true
+            setOnClickListener { openBrowser() }
+        }, lp(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
         bar.addView(wifiChip)
         val gear = text(20f, th.text, value = "⚙").apply {
             gravity = Gravity.CENTER

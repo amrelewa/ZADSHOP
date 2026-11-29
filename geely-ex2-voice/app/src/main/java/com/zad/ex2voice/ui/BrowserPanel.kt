@@ -1,0 +1,181 @@
+package com.zad.ex2voice.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * In-app browser (YouTube etc.). Video is covered while the car moves; audio keeps playing.
+ *
+ * Android refuses WebView in system-uid processes ("not allowed in privileged processes"),
+ * so [enableWebViewForSystemUid] creates the WebView provider directly — platform-signed apps
+ * may use the hidden API needed for that.
+ */
+class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val textScale: Float,
+                   private val accent: Int, private val onClose: () -> Unit) : FrameLayout(context) {
+
+    private var web: WebView? = null
+    private lateinit var urlBox: EditText
+    private val cover: TextView
+    var error: String? = null
+        private set
+
+    init {
+        setBackgroundColor(0xF20B0F14.toInt())
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(buildBar(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val body = FrameLayout(context)
+        try {
+            enableWebViewForSystemUid()
+            web = makeWebView(context)
+            body.addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        } catch (t: Throwable) {
+            Log.w(TAG, "WebView: $t")
+            error = t.message ?: t.javaClass.simpleName
+            body.addView(TextView(context).apply {
+                text = "المتصفح مش متاح على الشاشة دي: $error"
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * textScale)
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+        cover = TextView(context).apply {
+            text = "🎧  الفيديو مستخبي وانت ماشي — الصوت شغّال\nVideo hidden while driving — audio continues"
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * textScale)
+            setBackgroundColor(0xFA05080D.toInt())
+            visibility = View.GONE
+            isClickable = true   // blocks touches on the page while moving
+        }
+        body.addView(cover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        col.addView(body, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private fun pill(fill: Int) = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(fill) }
+
+    private fun barButton(label: String, onClick: () -> Unit) = TextView(context).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * textScale)
+        background = pill(0x22FFFFFF)
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildBar(): View {
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        fun add(v: View, w: Int = LinearLayout.LayoutParams.WRAP_CONTENT, weight: Float = 0f) =
+            bar.addView(v, LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { marginEnd = dp(8) })
+        add(barButton("✕") { close() })
+        add(barButton("‹") { web?.let { if (it.canGoBack()) it.goBack() } })
+        add(barButton("⟳") { web?.reload() })
+        urlBox = EditText(context).apply {
+            setSingleLine()
+            setTextColor(Color.WHITE)
+            setHintTextColor(0x99FFFFFF.toInt())
+            hint = "اكتب عنوان أو كلمة بحث…"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * textScale)
+            background = pill(0x22FFFFFF)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setOnEditorActionListener { _, _, _ -> go(text.toString()); true }
+            setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_ENTER && e.action == KeyEvent.ACTION_UP) { go(text.toString()); true } else false }
+        }
+        add(urlBox, 0, 1f)
+        add(barButton("▶ YouTube") { load("https://m.youtube.com") }.apply { background = pill(0xCCE5484D.toInt()) })
+        add(barButton("Google") { load("https://www.google.com") })
+        return bar
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun makeWebView(ctx: Context): WebView = WebView(ctx).apply {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.loadWithOverviewMode = true
+        settings.useWideViewPort = true
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        setBackgroundColor(Color.BLACK)
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val scheme = request.url.scheme ?: ""
+                return scheme != "http" && scheme != "https"   // ignore intent:// etc.
+            }
+            override fun onPageFinished(view: WebView, url: String?) { urlBox.setText(url ?: "") }
+        }
+        webChromeClient = WebChromeClient()
+    }
+
+    fun load(url: String) {
+        web?.loadUrl(url)
+        urlBox.setText(url)
+    }
+
+    private fun go(input: String) {
+        val s = input.trim()
+        if (s.isEmpty()) return
+        val url = when {
+            s.startsWith("http://") || s.startsWith("https://") -> s
+            s.contains('.') && !s.contains(' ') -> "https://$s"
+            else -> "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8")
+        }
+        load(url)
+    }
+
+    /** Called often with the car speed (m/s): cover the video while moving faster than ~5 km/h. */
+    fun setMoving(moving: Boolean) {
+        val v = if (moving) View.VISIBLE else View.GONE
+        if (cover.visibility != v) cover.visibility = v
+    }
+
+    fun close() {
+        try { web?.stopLoading(); web?.loadUrl("about:blank"); web?.destroy() } catch (_: Throwable) {}
+        web = null
+        onClose()
+    }
+
+    companion object {
+        const val TAG = "EX2Browser"
+
+        /** Bypass "WebView is not allowed in privileged processes" for this platform-signed app. */
+        fun enableWebViewForSystemUid() {
+            val factory = Class.forName("android.webkit.WebViewFactory")
+            val field = factory.getDeclaredField("sProviderInstance").apply { isAccessible = true }
+            if (field.get(null) != null) return
+            val getProviderClass = factory.getDeclaredMethod("getProviderClass").apply { isAccessible = true }
+            val providerClass = getProviderClass.invoke(null) as Class<*>
+            val delegateClass = Class.forName("android.webkit.WebViewDelegate")
+            val delegate = delegateClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+            val methodName = try {
+                factory.getDeclaredField("CHROMIUM_WEBVIEW_FACTORY_METHOD").apply { isAccessible = true }.get(null) as String
+            } catch (_: Throwable) { "create" }
+            val provider = providerClass.getMethod(methodName, delegateClass).invoke(null, delegate)
+            field.set(null, provider)
+        }
+    }
+}
