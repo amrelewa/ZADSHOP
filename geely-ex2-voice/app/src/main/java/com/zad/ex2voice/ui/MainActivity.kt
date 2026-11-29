@@ -292,8 +292,13 @@ class MainActivity : Activity() {
                     "rear" -> all.subList(2, 4)
                     else -> all
                 }
-                targets.forEach { (a, n) -> repo.setWindow(a, n, if (intent.open) 100 else 0) }
-                say(if (intent.open) "حاضر، بفتح الإزاز." else "حاضر، بقفل الإزاز.")
+                val pos = intent.pct ?: if (intent.open) 100 else 0
+                targets.forEach { (a, n) -> repo.setWindow(a, n, pos) }
+                say(when {
+                    intent.pct != null -> tr("حاضر، الإزاز على $pos٪.", "Window set to $pos%.")
+                    intent.open -> "حاضر، بفتح الإزاز."
+                    else -> "حاضر، بقفل الإزاز."
+                })
             }
             is IntentParser.Intent.Doors -> {
                 val locked = repo.get("doorLock").values.filter { it.error == null && it.value is Number }

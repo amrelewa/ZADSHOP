@@ -14,7 +14,7 @@ object IntentParser {
         data class Ac(val on: Boolean) : Intent()
         data class Recirc(val on: Boolean) : Intent()
         /** which = null → all windows; else "driver" / "passenger" / "rear". */
-        data class Windows(val open: Boolean, val which: String?) : Intent()
+        data class Windows(val open: Boolean, val which: String?, val pct: Int? = null) : Intent()
         data class Doors(val lock: Boolean) : Intent()
         object Trunk : Intent()
         data class Wifi(val on: Boolean) : Intent()
@@ -101,8 +101,9 @@ object IntentParser {
                 has(t, "ورا", "الخلفي") -> "rear"
                 else -> null
             }
-            if (has(t, "اقفل", "طلع", "قفل", "close")) return Intent.Windows(false, which)
-            if (has(t, "افتح", "نزل", "open")) return Intent.Windows(true, which)
+            val pct = arPercent(t)
+            if (has(t, "اقفل", "طلع", "قفل", "close")) return Intent.Windows(false, which, pct)
+            if (has(t, "افتح", "نزل", "open")) return Intent.Windows(true, which, pct)
         }
 
         // recirculation
@@ -132,6 +133,53 @@ object IntentParser {
             if (has(t, "شغل", "افتح", "ولع")) return Intent.Climate(true)
         }
         return Intent.Unknown(raw)
+    }
+
+    private val enTens = mapOf(
+        "ten" to 10, "twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50,
+        "sixty" to 60, "seventy" to 70, "eighty" to 80, "ninety" to 90,
+    )
+    private val enTeens = mapOf("fifteen" to 15, "eleven" to 11, "twelve" to 12, "thirteen" to 13,
+        "fourteen" to 14, "sixteen" to 16, "seventeen" to 17, "eighteen" to 18, "nineteen" to 19)
+    private val enOnes = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
+        "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9)
+
+    /** Window opening in %: "fifty percent", "to 30", "halfway", "a little", "a quarter". */
+    fun enPercent(t: String): Int? {
+        Regex("\\b(\\d{1,3})\\s*(?:%|percent)?").findAll(t).map { it.groupValues[1].toInt() }
+            .firstOrNull { it in 0..100 }?.let { return it }
+        when {
+            Regex("\\bhalf(way)?\\b").containsMatchIn(t) -> return 50
+            Regex("\\bquarter\\b").containsMatchIn(t) -> return 25
+            Regex("\\b(a little|a bit|slightly)\\b").containsMatchIn(t) -> return 20
+            Regex("\\b(a hundred|one hundred|hundred)\\b").containsMatchIn(t) -> return 100
+        }
+        val w = t.split(Regex("[^a-z]+")).filter { it.isNotBlank() }
+        for (i in w.indices) {
+            enTeens[w[i]]?.let { return it }
+            enTens[w[i]]?.let { tens ->
+                val ones = w.getOrNull(i + 1)?.let { enOnes[it] } ?: 0
+                return tens + ones
+            }
+        }
+        return null
+    }
+
+    private val arTens = listOf(
+        "عشره" to 10, "عشرين" to 20, "تلاتين" to 30, "ثلاثين" to 30, "اربعين" to 40, "خمسين" to 50,
+        "ستين" to 60, "سبعين" to 70, "تمانين" to 80, "ثمانين" to 80, "تسعين" to 90, "ميه" to 100, "مئه" to 100,
+    )
+
+    /** Window opening in % from (normalized) Arabic: digits, tens words, نص / ربع / شويه. */
+    fun arPercent(t: String): Int? {
+        Regex("(\\d{1,3})").findAll(t).map { it.groupValues[1].toInt() }.firstOrNull { it in 0..100 }?.let { return it }
+        for ((w, n) in arTens) if (t.contains(w)) return n
+        return when {
+            t.contains("نص") || t.contains("نصف") -> 50
+            t.contains("ربع") -> 25
+            t.contains("شويه") || t.contains("شوي") -> 20
+            else -> null
+        }
     }
 
     private val enNumbers = mapOf(
@@ -178,8 +226,9 @@ object IntentParser {
         if (has("door", "doors", "car") && has("lock", "unlock")) return Intent.Doors(has("lock") && !has("unlock"))
         if (has("window", "windows")) {
             val which = when { has("driver") -> "driver"; has("passenger") -> "passenger"; has("rear", "back") -> "rear"; else -> null }
-            if (has("close", "up")) return Intent.Windows(false, which)
-            if (has("open", "down")) return Intent.Windows(true, which)
+            val pct = enPercent(t)
+            if (has("close", "up")) return Intent.Windows(false, which, pct)
+            if (has("open", "down")) return Intent.Windows(true, which, pct)
         }
         if (has("recirculation", "recirculate", "recirc")) return Intent.Recirc(!off)
         if (has("compressor")) return Intent.Ac(!off)

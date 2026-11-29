@@ -125,7 +125,8 @@ class VoskEngine(context: Context, val lang: String = "ar") {
             "wifi", "wi", "fi", "connect", "battery", "range", "how", "much", "trunk",
             "say", "hello", "hi", "welcome", "greet",
             "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "one", "two", "three", "four",
-            "five", "six", "seven", "eight", "nine", "[unk]",
+            "five", "six", "seven", "eight", "nine", "ten", "forty", "fifty", "sixty", "seventy", "eighty",
+            "ninety", "hundred", "percent", "half", "halfway", "quarter", "little", "bit", "slightly", "[unk]",
         )).toString()
         val words = listOf(
             "شغل", "شغّل", "اقفل", "افتح", "طفي", "وقف", "علي", "زود", "وطي", "قلل", "خلي", "خليها", "اجعل",

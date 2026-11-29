@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 25
-        versionName = "2.5-key"
+        versionCode = 26
+        versionName = "2.6-winpct"
     }
 
     signingConfigs {
