@@ -1,0 +1,64 @@
+name: Build EX2 Voice APK
+
+on:
+  push:
+    branches: [ccr-78763860-rkyz13]
+    paths: ['geely-ex2-voice/**', '.github/workflows/ex2-voice.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: geely-ex2-voice
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK packages
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-28" "build-tools;34.0.0"
+
+      - name: AOSP platform test key
+        run: |
+          mkdir -p keys
+          for f in platform.pk8 platform.x509.pem; do
+            curl -fsSL "https://android.googlesource.com/platform/build/+/refs/heads/main/target/product/security/$f?format=TEXT" | base64 -d > keys/$f
+          done
+          bash tools/make_platform_keystore.sh
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk EX2Voice.apk
+          echo "Platform cert SHA-256:"
+          openssl x509 -in keys/platform.x509.pem -outform DER | sha256sum
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs EX2Voice.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EX2Voice-apk
+          path: geely-ex2-voice/EX2Voice.apk
+
+      - name: Publish release (easy phone download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ex2-voice-v${{ github.run_number }}
+          name: EX2 Voice build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: geely-ex2-voice/EX2Voice.apk
+          body: |
+            Phase 1 (read-only). Signed with the AOSP platform test key.
+            Download EX2Voice.apk below and install it on the car with your ADB app.
