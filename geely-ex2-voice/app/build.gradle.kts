@@ -17,11 +17,12 @@ android {
     compileSdk = 28
 
     defaultConfig {
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 11
-        versionName = "1.1-voice"
+        versionCode = 12
+        versionName = "1.2-avatar3d"
     }
 
     signingConfigs {
@@ -55,6 +56,14 @@ android {
     lint {
         abortOnError = false
     }
+}
+
+dependencies {
+    // 3D avatar (glTF/GLB) rendering
+    val filament = "1.51.0"
+    implementation("com.google.android.filament:filament-android:$filament")
+    implementation("com.google.android.filament:gltfio-android:$filament")
+    implementation("com.google.android.filament:filament-utils-android:$filament")
 }
 
 if (!hasPlatformKey) {

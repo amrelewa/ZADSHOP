@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     private lateinit var skyLine: TextView
     private lateinit var wifiChip: TextView
     private lateinit var bubble: TextView
-    private lateinit var avatar: AvatarView
+    private lateinit var avatar: Avatar3DView
 
     private lateinit var ring: RingView
     private lateinit var batteryPct: TextView
@@ -537,7 +537,7 @@ class MainActivity : Activity() {
         // maintenance overlay
         if (overlay.visibility == View.VISIBLE) {
             statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
-                "   |   ${voice.ttsStatus} · STT ${if (voice.recognitionAvailable) "ok" else "none"}" +
+                "   |   ${voice.ttsStatus} · STT ${if (voice.recognitionAvailable) "ok" else "none"} · ${avatar.status}" +
                 (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
                 (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
             if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
@@ -735,12 +735,14 @@ class MainActivity : Activity() {
         m.menu.add(0, 4, 3, "غيّر الجو (تجربة)")
         m.menu.add(0, 5, 4, "اختبار الصوت (زي زرار الدريكسيون)")
         m.menu.add(0, 6, 5, "حالة الصوت")
+        m.menu.add(0, 7, 6, "حالة الأفاتار / إعادة تجربة الـ3D")
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showPanel(ctrlScroll)
                 2 -> showPanel(diagScroll)
                 3 -> { repo.writesEnabled = !repo.writesEnabled; render() }
                 5 -> voice.listen()
+                7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
                 6 -> say("${voice.ttsStatus} · التعرّف على الكلام: ${if (voice.recognitionAvailable) "متاح" else "مش متاح"} · ${repo.voiceKeyStatus}", 9000, speak = false)
                 4 -> {
                     val order = listOf(null, WeatherView.Mode.SUN, WeatherView.Mode.CLOUD, WeatherView.Mode.RAIN, WeatherView.Mode.NIGHT)
@@ -837,7 +839,7 @@ class MainActivity : Activity() {
 
     private fun buildCenter(): View {
         val box = FrameLayout(this)
-        avatar = AvatarView(this).apply {
+        avatar = Avatar3DView(this).apply {
             isClickable = true
             setOnClickListener { say("أهلاً! دوس على زرار الكلام اللي في الدريكسيون وكلّمني.", 4000, speak = false) }
         }
