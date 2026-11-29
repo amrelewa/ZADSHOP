@@ -51,16 +51,34 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    // Shows any hardware key (e.g. the steering-wheel voice button) so we can learn its code.
+    private var lastKey: String = ""
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            lastKey = "KEY ${android.view.KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode}) scan=${event.scanCode}"
+            android.util.Log.i("EX2Key", lastKey)
+            render()
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     // ------------------------------------------------------------------ render
 
     private fun render() {
-        statusView.text = (if (repo.connected) "● " else "○ ") + repo.status
+        statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
+            (if (lastKey.isNotEmpty()) "   |   $lastKey" else "")
         statusView.setTextColor(if (repo.connected) GOOD else WARN)
 
         setTile("battery", batteryText())
-        setTile("range", fmtInt(repo.value("range"), "%d km"))
+        setTile("range", fmtInt(repo.value("range"), "%d km (std)"))
         setTile("outsideTemp", fmtFloat(repo.value("outsideTemp"), "%.1f °C"))
-        setTile("hvacPower", onOff(repo.value("hvacPower")))
+        // HVAC_POWER_ON (0x2140102E) reads 0 whether the A/C is on or off on this car,
+        // so derive "on" from fan speed > 0 or compressor on.
+        val fanNow = (repo.value("fan") as? Number)?.toInt() ?: 0
+        val acNow = repo.value("acOn").let { it == true || (it as? Number)?.toInt() == 1 }
+        setTile("hvacPower", if (repo.value("fan") == null && repo.value("acOn") == null) "–"
+            else if (fanNow > 0 || acNow) "ON" else "OFF")
         setTile("acOn", onOff(repo.value("acOn")))
         setTile("fan", fmtInt(repo.value("fan"), "%d / 7"))
         setTile("auto", onOff(repo.value("auto")))
@@ -104,7 +122,8 @@ class MainActivity : Activity() {
         val level = (repo.value("battery") as? Number)?.toFloat() ?: return "–"
         val cap = (repo.value("batteryCapacity") as? Number)?.toFloat()
         if (level in 0f..100f) return String.format(Locale.US, "%.0f %%", level)
-        if (cap != null && cap > 0f && level <= cap) {
+        // On this car both EV_BATTERY_LEVEL and capacity return a constant 150000 — not real.
+        if (cap != null && cap > 0f && level < cap) {
             return String.format(Locale.US, "%.0f %%\nraw %.0f / %.0f", level * 100f / cap, level, cap)
         }
         return String.format(Locale.US, "? (raw %.0f)", level)
