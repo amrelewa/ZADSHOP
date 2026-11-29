@@ -352,6 +352,27 @@ class VehicleRepository(private val context: Context) {
         CarProps.WINDOW_POS, area, 10000,
     ) { v -> (v as? Number)?.toInt()?.let { kotlin.math.abs(it - pos) <= 5 } == true }
 
+    private var lastVoiceCtrl: Int? = null
+    private var lastVoiceTrigger = 0L
+
+    /** MCU_KEY_CODE_VOICE_CTRL: start listening when it changes to a non-zero value (debounced). */
+    private fun handleVoiceCtrl(value: Any?, source: String) {
+        val v = when (value) {
+            is Number -> value.toInt()
+            is Boolean -> if (value) 1 else 0
+            else -> return
+        }
+        val prev = lastVoiceCtrl
+        lastVoiceCtrl = v
+        val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        if (prev != null && prev != v) lastVoiceKey = "VOICE_CTRL $prev→$v ($source) @ $ts"
+        if (prev == null || prev == v || v == 0) return
+        if (now() - lastVoiceTrigger < 1500) return
+        lastVoiceTrigger = now()
+        main.post { onVoiceKey?.invoke(false) }
+        notifyMain()
+    }
+
     /** HW_KEY_INPUT (if the car exposes it): [action, keycode, display]. Voice / search / assist keys start listening. */
     private fun handleHwKey(value: Any?) {
         val arr: List<Int> = when (value) {
@@ -403,6 +424,8 @@ class VehicleRepository(private val context: Context) {
 
     private fun pollAll() {
         for (spec in CarProps.READ_SPECS) readSpec(spec)
+        // Polling also catches a voice-button press if no change event arrives.
+        get("voiceKey")[CarProps.AREA_GLOBAL]?.takeIf { it.error == null }?.let { handleVoiceCtrl(it.value, "poll") }
         notifyMain()
     }
 
@@ -449,6 +472,7 @@ class VehicleRepository(private val context: Context) {
     private fun onEvent(id: Int, area: Int, value: Any?) {
         val spec = CarProps.READ_SPECS.firstOrNull { it.id == id } ?: return
         if (spec.key == "hwKey") { handleHwKey(value); return }
+        if (spec.key == "voiceKey") handleVoiceCtrl(value, "event")
         put(spec.key, Reading(id, area, value, null, "event", now()))
         notifyMain()
     }
