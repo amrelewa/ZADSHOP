@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 30
-        versionName = "3.0-browser"
+        versionCode = 31
+        versionName = "3.1-music"
     }
 
     signingConfigs {

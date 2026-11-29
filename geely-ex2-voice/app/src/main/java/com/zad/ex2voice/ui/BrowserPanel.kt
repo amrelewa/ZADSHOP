@@ -31,6 +31,21 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
                    private val accent: Int, private val onClose: () -> Unit) : FrameLayout(context) {
 
     private var web: WebView? = null
+    private var desktopBtn: TextView? = null
+    private var mobileUa: String? = null
+    private var desktop = false
+
+    /** Switch between the mobile site and the desktop site (some music sites need desktop). */
+    private fun toggleDesktop() {
+        val w = web ?: return
+        if (mobileUa == null) mobileUa = w.settings.userAgentString
+        desktop = !desktop
+        w.settings.userAgentString = if (desktop)
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        else mobileUa
+        desktopBtn?.background = pill(if (desktop) accent else 0x22FFFFFF)
+        w.reload()
+    }
     private lateinit var urlBox: EditText
     private val cover: TextView
     var error: String? = null
@@ -39,7 +54,10 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
     init {
         setBackgroundColor(0xF20B0F14.toInt())
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(buildBar(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        col.addView(android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(buildBar())
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val body = FrameLayout(context)
         try {
             enableWebViewForSystemUid()
@@ -106,9 +124,13 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
             setOnEditorActionListener { _, _, _ -> go(text.toString()); true }
             setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_ENTER && e.action == KeyEvent.ACTION_UP) { go(text.toString()); true } else false }
         }
-        add(urlBox, 0, 1f)
+        add(urlBox, dp(300))   // fixed width: the bar scrolls horizontally
         add(barButton("▶ YouTube") { load("https://m.youtube.com") }.apply { background = pill(0xCCE5484D.toInt()) })
-        add(barButton("Google") { load("https://www.google.com") })
+        add(barButton("🎵 Anghami") { load("https://play.anghami.com") }.apply { background = pill(0xCC8E44AD.toInt()) })
+        add(barButton("Spotify") { load("https://open.spotify.com") }.apply { background = pill(0xCC1DB954.toInt()) })
+        add(barButton("SoundCloud") { load("https://soundcloud.com") })
+        desktopBtn = barButton("Desktop") { toggleDesktop() }
+        add(desktopBtn!!)
         return bar
     }
 
@@ -120,6 +142,10 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
         settings.loadWithOverviewMode = true
         settings.useWideViewPort = true
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        settings.databaseEnabled = true
+        // keep logins (Anghami, YouTube…) between sessions
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         setBackgroundColor(Color.BLACK)
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -154,6 +180,7 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
     }
 
     fun close() {
+        try { android.webkit.CookieManager.getInstance().flush() } catch (_: Throwable) {}
         try { web?.stopLoading(); web?.loadUrl("about:blank"); web?.destroy() } catch (_: Throwable) {}
         web = null
         onClose()
