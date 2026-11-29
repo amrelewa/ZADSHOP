@@ -23,6 +23,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.zad.ex2voice.car.CarProps
 import com.zad.ex2voice.car.VehicleRepository
+import com.zad.ex2voice.voice.IntentParser
+import com.zad.ex2voice.voice.VoiceController
+import com.zad.ex2voice.voice.WifiController
+import android.widget.EditText
+import android.text.InputType
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -36,6 +41,8 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var repo: VehicleRepository
+    private lateinit var wifi: WifiController
+    private lateinit var voice: VoiceController
     private val handler = Handler(Looper.getMainLooper())
     private val onUpdate = VehicleRepository.Listener { render() }
 
@@ -112,8 +119,18 @@ class MainActivity : Activity() {
         computeDayNight()
         setContentView(buildUi())
         repo.addListener(onUpdate)
-        repo.onVoiceKey = { long ->
-            say(if (long) "سامعك… (الأوامر الصوتية جاية في النسخة الجاية)" else "سامعك… (الأوامر الصوتية جاية في النسخة الجاية)")
+        wifi = WifiController(this).apply {
+            onChanged = { render(); refreshWifiDialog() }
+            start()
+        }
+        voice = VoiceController(this).apply {
+            listener = voiceListener
+            start()
+        }
+        // Voice commands only start from the steering-wheel voice key (or the ⚙️ test item).
+        repo.onVoiceKey = { voice.listen() }
+        repo.onCommandResult = { label, ok ->
+            if (!ok) say("معلش، العربية ما استجابتش لـ«$label».")
         }
         repo.start()
         handler.post(tick)
@@ -121,6 +138,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        try { wifi.stop() } catch (_: Throwable) {}
+        try { voice.stop() } catch (_: Throwable) {}
         repo.removeListener(onUpdate)
         repo.stop()
         super.onDestroy()
@@ -177,12 +196,251 @@ class MainActivity : Activity() {
     private fun num(key: String): Number? = repo.value(key) as? Number
     private fun on(key: String): Boolean = repo.value(key).let { it == true || (it as? Number)?.toInt() == 1 }
 
-    private fun say(text: String, ms: Long = 5000) {
+    private fun say(text: String, ms: Long = 6000, speak: Boolean = true) {
         bubbleOverride = text
         bubbleUntil = System.currentTimeMillis() + ms
-        avatar.talking = true
-        handler.postDelayed({ avatar.talking = false; render() }, ms.coerceAtMost(3500))
+        if (speak && ::voice.isInitialized && voice.ttsReady) {
+            voice.speak(text)
+        } else {
+            avatar.talking = true
+            handler.postDelayed({ avatar.talking = false; render() }, ms.coerceAtMost(3000))
+        }
         render()
+    }
+
+    // ------------------------------------------------------------------ voice
+
+    private val voiceListener = object : VoiceController.Listener {
+        override fun onListening(active: Boolean) {
+            if (active) say("سامعك… اتكلم", 8000, speak = false)
+        }
+        override fun onPartial(text: String) { say("«$text»", 8000, speak = false) }
+        override fun onHeard(text: String) {
+            say("«$text»", 3000, speak = false)
+            handleIntent(IntentParser.parse(text))
+        }
+        override fun onError(message: String) { say(message) }
+        override fun onSpeaking(active: Boolean) { avatar.talking = active }
+    }
+
+    private fun handleIntent(intent: IntentParser.Intent) {
+        // A spoken command is an explicit request: enable control for this session.
+        repo.writesEnabled = true
+        val all = listOf(
+            CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
+            CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
+        )
+        when (intent) {
+            is IntentParser.Intent.Greet -> greet(intent.name)
+            is IntentParser.Intent.SetTemp -> {
+                repo.setTemp(intent.c)
+                say("تمام، خلّيت الحرارة ${fmtC(intent.c)} درجة.")
+            }
+            IntentParser.Intent.TempUp -> {
+                val c = ((shownC ?: 22f) + 1f).coerceAtMost(CarProps.TEMP_C_MAX)
+                repo.setTemp(c); say("تمام، دفّيت التكييف لـ${fmtC(c)}.")
+            }
+            IntentParser.Intent.TempDown -> {
+                val c = ((shownC ?: 22f) - 1f).coerceAtLeast(CarProps.TEMP_C_MIN)
+                repo.setTemp(c); say("تمام، برّدت التكييف لـ${fmtC(c)}.")
+            }
+            IntentParser.Intent.FanUp -> {
+                val f = ((num("fan")?.toInt() ?: 0) + 1).coerceAtMost(CarProps.FAN_MAX)
+                repo.setFan(f); say("تمام، علّيت التكييف على $f.")
+            }
+            IntentParser.Intent.FanDown -> {
+                val f = ((num("fan")?.toInt() ?: 2) - 1).coerceAtLeast(CarProps.FAN_MIN)
+                repo.setFan(f); say("تمام، وطّيت التكييف على $f.")
+            }
+            is IntentParser.Intent.Climate -> {
+                repo.setPower(intent.on); say(if (intent.on) "حاضر، شغّلت التكييف." else "حاضر، قفلت التكييف.")
+            }
+            is IntentParser.Intent.Ac -> {
+                repo.setAc(intent.on); say(if (intent.on) "شغّلت الـA/C." else "قفلت الـA/C.")
+            }
+            is IntentParser.Intent.Recirc -> {
+                repo.setRecirc(intent.on); say(if (intent.on) "شغّلت تدوير الهوا." else "قفلت تدوير الهوا.")
+            }
+            is IntentParser.Intent.Windows -> {
+                val targets = when (intent.which) {
+                    "driver" -> all.take(1)
+                    "passenger" -> all.subList(1, 2)
+                    "rear" -> all.subList(2, 4)
+                    else -> all
+                }
+                targets.forEach { (a, n) -> repo.setWindow(a, n, if (intent.open) 100 else 0) }
+                say(if (intent.open) "حاضر، بفتح الإزاز." else "حاضر، بقفل الإزاز.")
+            }
+            is IntentParser.Intent.Doors -> {
+                if (!repo.isParked()) say("مش هينفع دلوقتي — اركن الأول وحط على P.")
+                else { repo.setDoorsLocked(intent.lock); say(if (intent.lock) "حاضر، قفلت العربية." else "حاضر، فتحت العربية.") }
+            }
+            IntentParser.Intent.Trunk -> {
+                if (!repo.isParked()) say("مش هينفع أفتح الشنطة والعربية مش راكنة.")
+                else { repo.openTrunk(); say("حاضر، فتحت الشنطة.") }
+            }
+            is IntentParser.Intent.Wifi -> {
+                wifi.setEnabled(intent.on)
+                say(if (intent.on) "فتحت الواي فاي." else "قفلت الواي فاي.")
+            }
+            is IntentParser.Intent.WifiConnect -> connectByVoice(intent.name)
+            IntentParser.Intent.Status -> {
+                val pct = num("socPct")?.toFloat()?.takeIf { it in 1f..100f }
+                val parts = mutableListOf<String>()
+                pct?.let { parts += String.format(Locale.US, "البطارية %.0f في المية", it) }
+                num("range")?.let { parts += "فاضل ${it.toInt()} كيلو" }
+                say(if (parts.isEmpty()) "مش قادر أقرا البطارية دلوقتي." else parts.joinToString(" و") + ".")
+            }
+            is IntentParser.Intent.Unknown -> say("سمعتك بتقول «${intent.text}»، بس لسه مش فاهم الأمر ده.")
+        }
+    }
+
+    private fun fmtC(c: Float) = if (c % 1f == 0f) c.toInt().toString() else String.format(Locale.US, "%.1f", c)
+
+    private fun greet(name: String) {
+        val fem = IntentParser.isFemale(name)
+        avatar.waving = true
+        handler.postDelayed({ avatar.waving = false }, 5000)
+        say("أهلاً وسهلاً يا $name، إزيك؟ ${if (fem) "نوّرتي" else "نوّرت"} العربية!", 7000)
+    }
+
+    private fun connectByVoice(name: String) {
+        if (!wifi.isEnabled) wifi.setEnabled(true)
+        val net = wifi.findByName(name)
+        if (net == null) {
+            wifi.scan()
+            say("مش لاقي شبكة اسمها «$name». هدوّر تاني، جرّب كمان شوية.")
+            return
+        }
+        if (!net.secured || net.saved) {
+            wifi.connect(net.ssid, null)
+            say("بوصّلك بـ${net.ssid}.")
+        } else {
+            say("الشبكة ${net.ssid} عليها باسورد، اكتبه في الشاشة.")
+            askPassword(net.ssid)
+        }
+    }
+
+    // ------------------------------------------------------------------ Wi-Fi dialog
+
+    private var wifiDialog: AlertDialog? = null
+    private var wifiList: LinearLayout? = null
+    private var wifiToggle: TextView? = null
+
+    private fun openWifiDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(TextView(this).apply { text = "الواي فاي"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); typeface = Typeface.DEFAULT_BOLD })
+        head.addView(View(this), lp(0, 1, 1f))
+        wifiToggle = TextView(this).apply {
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            isClickable = true
+            setOnClickListener { wifi.setEnabled(!wifi.isEnabled); handler.postDelayed({ wifi.scan(); refreshWifiDialog() }, 1500) }
+        }
+        head.addView(wifiToggle)
+        head.addView(TextView(this).apply {
+            text = "⟳"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setPadding(dp(16), dp(4), dp(8), dp(4))
+            isClickable = true
+            setOnClickListener { wifi.scan() }
+        })
+        box.addView(head)
+        wifiList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(ScrollView(this).apply { addView(wifiList) }, lp(MATCH_PARENT, dp(380)))
+        wifiDialog = AlertDialog.Builder(this)
+            .setView(box)
+            .setNegativeButton("قفل", null)
+            .setOnDismissListener { wifiDialog = null; wifiList = null; wifiToggle = null }
+            .show()
+        wifi.scan()
+        refreshWifiDialog()
+    }
+
+    private fun refreshWifiDialog() {
+        val list = wifiList ?: return
+        val on = wifi.isEnabled
+        wifiToggle?.text = if (on) "شغّال ✓" else "مقفول"
+        wifiToggle?.background = pill(if (on) 0x553FB8FF else 0x22000000, 0x55000000)
+        list.removeAllViews()
+        if (!on) {
+            list.addView(TextView(this).apply { text = "الواي فاي مقفول. دوس «مقفول» فوق عشان تشغّله."; setPadding(0, dp(16), 0, 0) })
+            return
+        }
+        val current = wifi.currentSsid()
+        val nets = wifi.networks()
+        if (nets.isEmpty()) {
+            list.addView(TextView(this).apply { text = "بدوّر على شبكات…"; setPadding(0, dp(16), 0, 0) })
+        }
+        for (n in nets) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(14), dp(4), dp(14))
+                isClickable = true
+                setOnClickListener {
+                    if (n.ssid == current) return@setOnClickListener
+                    if (!n.secured || n.saved) { wifi.connect(n.ssid, null); say("بوصّلك بـ${n.ssid}.", 3000, speak = false) }
+                    else askPassword(n.ssid)
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = "▂▄▆█".take(n.level + 1)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            }, lp(dp(50), WRAP_CONTENT))
+            row.addView(TextView(this).apply {
+                text = n.ssid + if (n.ssid == current) "   ✓ متوصل" else if (n.saved) "   (محفوظة)" else ""
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                if (n.ssid == current) typeface = Typeface.DEFAULT_BOLD
+            }, lp(0, WRAP_CONTENT, 1f))
+            if (n.secured) row.addView(TextView(this).apply { text = "🔒" })
+            list.addView(row)
+        }
+    }
+
+    private fun askPassword(ssid: String) {
+        val input = EditText(this).apply {
+            hint = "الباسورد"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle(ssid)
+            .setView(input)
+            .setPositiveButton("اتصل") { _, _ ->
+                val ok = wifi.connect(ssid, input.text.toString())
+                say(if (ok) "بوصّلك بـ$ssid…" else "ما عرفتش أتصل بـ$ssid.", 4000, speak = false)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    // ------------------------------------------------------------------ doors dialog
+
+    private fun doorsDialog() {
+        val items = arrayOf("اقفل العربية", "افتح العربية", "افتح الشنطة")
+        AlertDialog.Builder(this)
+            .setTitle("الأبواب والشنطة (والعربية راكنة بس)")
+            .setItems(items) { _, i ->
+                if (!repo.isParked()) { say("مش هينفع دلوقتي — اركن الأول وحط على P."); return@setItems }
+                when (i) {
+                    0 -> control { repo.setDoorsLocked(true) }
+                    1 -> confirm("تفتح العربية؟") { control { repo.setDoorsLocked(false) } }
+                    2 -> confirm("تفتح الشنطة؟") { control { repo.openTrunk() } }
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun confirm(msg: String, action: () -> Unit) {
+        AlertDialog.Builder(this).setMessage(msg)
+            .setPositiveButton("أيوه") { _, _ -> action() }
+            .setNegativeButton("لأ", null).show()
     }
 
     private fun render() {
@@ -279,6 +537,7 @@ class MainActivity : Activity() {
         // maintenance overlay
         if (overlay.visibility == View.VISIBLE) {
             statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
+                "   |   ${voice.ttsStatus} · STT ${if (voice.recognitionAvailable) "ok" else "none"}" +
                 (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
                 (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
             if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
@@ -455,7 +714,7 @@ class MainActivity : Activity() {
             background = glass(dpf(22f))
             setPadding(dp(16), dp(10), dp(16), dp(10))
             isClickable = true
-            setOnClickListener { say("شاشة الواي فاي جاية في النسخة الجاية.") }
+            setOnClickListener { openWifiDialog() }
         }
         bar.addView(wifiChip)
         val gear = text(20f, th.text, value = "⚙").apply {
@@ -474,11 +733,15 @@ class MainActivity : Activity() {
         m.menu.add(0, 2, 1, "Diagnostics")
         m.menu.add(0, 3, 2, if (repo.writesEnabled) "إيقاف التحكم" else "تفعيل التحكم")
         m.menu.add(0, 4, 3, "غيّر الجو (تجربة)")
+        m.menu.add(0, 5, 4, "اختبار الصوت (زي زرار الدريكسيون)")
+        m.menu.add(0, 6, 5, "حالة الصوت")
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showPanel(ctrlScroll)
                 2 -> showPanel(diagScroll)
                 3 -> { repo.writesEnabled = !repo.writesEnabled; render() }
+                5 -> voice.listen()
+                6 -> say("${voice.ttsStatus} · التعرّف على الكلام: ${if (voice.recognitionAvailable) "متاح" else "مش متاح"} · ${repo.voiceKeyStatus}", 9000, speak = false)
                 4 -> {
                     val order = listOf(null, WeatherView.Mode.SUN, WeatherView.Mode.CLOUD, WeatherView.Mode.RAIN, WeatherView.Mode.NIGHT)
                     weatherOverride = order[(order.indexOf(weatherOverride) + 1) % order.size]
@@ -523,7 +786,7 @@ class MainActivity : Activity() {
         outsideView = text(32f, th.text, bold = true)
         out.addView(outsideView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(8) })
         row.addView(out, lp(0, WRAP_CONTENT, 1f))
-        val doors = card()
+        val doors = card().apply { isClickable = true; setOnClickListener { doorsDialog() } }
         doors.addView(text(14f, th.muted, value = "الأبواب"))
         doorsView = text(22f, th.text, bold = true)
         doors.addView(doorsView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
@@ -576,7 +839,7 @@ class MainActivity : Activity() {
         val box = FrameLayout(this)
         avatar = AvatarView(this).apply {
             isClickable = true
-            setOnClickListener { say("أهلاً! دوس على زرار الكلام اللي في الدريكسيون وكلّمني.", 4000) }
+            setOnClickListener { say("أهلاً! دوس على زرار الكلام اللي في الدريكسيون وكلّمني.", 4000, speak = false) }
         }
         box.addView(avatar, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { topMargin = dp(70) })
         bubble = text(19f, th.text).apply {

@@ -143,6 +143,8 @@ object CarProps {
         HVAC_AC_ON, HVAC_RECIRC_ON, HVAC_POWER_ON, TBOX_AC_POWER_REQ,
         ZONED_FAN_SPEED_SETPOINT, ZONED_TEMP_SETPOINT,
         WINDOW_MOVE, WINDOW_POS,
+        // parked-only (gated in VehicleRepository.isParked)
+        DOOR_LOCK, TBOX_ALL_DOOR_LOCK, LOCK_TRUNK,
     )
 
     /** Value type is encoded in bits 16..23 of a VHAL property ID. */

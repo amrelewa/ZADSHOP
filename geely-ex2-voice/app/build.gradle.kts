@@ -20,8 +20,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 10
-        versionName = "1.0-design"
+        versionCode = 11
+        versionName = "1.1-voice"
     }
 
     signingConfigs {

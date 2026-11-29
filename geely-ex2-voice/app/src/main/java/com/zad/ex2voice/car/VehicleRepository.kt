@@ -144,7 +144,17 @@ class VehicleRepository(context: Context) {
         notifyMain()
     }
 
-    class Attempt(val desc: String, val propId: Int, val area: Int, val value: Any)
+    class Attempt(
+        val desc: String, val propId: Int, val area: Int, val value: Any,
+        val extraAreas: IntArray = IntArray(0),
+    )
+
+    /** Called on the main thread after each command: (label, success). */
+    @Volatile var onCommandResult: ((String, Boolean) -> Unit)? = null
+
+    private fun report(label: String, ok: Boolean) {
+        main.post { onCommandResult?.invoke(label, ok) }
+    }
 
     /**
      * Tries each attempt in order: set → re-read [verifyId]/[verifyArea] until [ok] or timeout.
@@ -152,9 +162,9 @@ class VehicleRepository(context: Context) {
      */
     private fun command(
         label: String, attempts: List<Attempt>, verifyId: Int, verifyArea: Int,
-        timeoutMs: Long = 5000, ok: (Any?) -> Boolean,
+        timeoutMs: Long = 5000, ok: ((Any?) -> Boolean)?,
     ) {
-        if (!writesEnabled) { logLine("✋ $label: التحكم مش مفعّل"); return }
+        if (!writesEnabled) { logLine("✋ $label: التحكم مش مفعّل"); report(label, false); return }
         ioHandler.post {
             logLine("→ $label")
             for (a in attempts) {
@@ -162,6 +172,19 @@ class VehicleRepository(context: Context) {
                     CarBridge.ReadResult(null, CarBridge.describe(t))
                 }
                 if (!r.ok) { logLine("   ✗ ${a.desc}: ${r.error?.take(100)}"); continue }
+                for (extra in a.extraAreas) {
+                    val r2 = try { bridge.set(a.propId, extra, a.value) } catch (t: Throwable) {
+                        CarBridge.ReadResult(null, CarBridge.describe(t))
+                    }
+                    if (!r2.ok) logLine("   ✗ ${a.desc} area ${CarProps.hex(extra)}: ${r2.error?.take(80)}")
+                }
+                if (ok == null) {
+                    // Nothing to read back (e.g. trunk): report as sent.
+                    logLine("   ✓ ${a.desc}  (اتبعت — مفيش قراية للتأكيد)")
+                    report(label, true)
+                    pollAll()
+                    return@post
+                }
                 val deadline = now() + timeoutMs
                 var last: Any? = null
                 var success = false
@@ -172,12 +195,14 @@ class VehicleRepository(context: Context) {
                 }
                 if (success) {
                     logLine("   ✓ ${a.desc}  (= ${CarBridge.format(last)})")
+                    report(label, true)
                     pollAll()
                     return@post
                 }
                 logLine("   … ${a.desc}: اتبعت والقيمة ما اتغيّرتش (${CarBridge.format(last)})")
             }
             logLine("   ✗ $label: ولا طريقة نفعت")
+            report(label, false)
             pollAll()
         }
     }
@@ -244,6 +269,40 @@ class VehicleRepository(context: Context) {
         val r = get("tempSet")[CarProps.AREA_SEAT_ROW1_LEFT]?.takeIf { it.error == null && it.source == "poll" }
         val raw = (r?.value as? Number)?.toFloat() ?: return null
         return if (raw in 0f..30f) CarProps.tempRawToC(raw) else null
+    }
+
+    /** Parked = gear P (4, verified) AND speed ~0. Gate for doors / trunk. */
+    fun isParked(): Boolean {
+        val gear = (value("gear") as? Number)?.toInt() ?: return false
+        val speed = (value("speed") as? Number)?.toFloat() ?: return false
+        return gear == CarProps.GEAR_PARK && kotlin.math.abs(speed) < 0.3f
+    }
+
+    private val doorAreas = intArrayOf(0x1, 0x4, 0x10, 0x40)
+
+    /** Lock / unlock all doors — parked only. Verified read: per door 1 = locked. */
+    fun setDoorsLocked(lock: Boolean): Boolean {
+        val label = if (lock) "قفل العربية" else "فتح العربية"
+        if (!isParked()) { logLine("✋ $label: العربية مش راكنة (P والسرعة 0)"); report(label, false); return false }
+        command(
+            label,
+            listOf(
+                Attempt("DOOR_LOCK int", CarProps.DOOR_LOCK, doorAreas[0], if (lock) 1 else 0, doorAreas.copyOfRange(1, 4)),
+                Attempt("DOOR_LOCK bool", CarProps.DOOR_LOCK, doorAreas[0], lock, doorAreas.copyOfRange(1, 4)),
+                Attempt("TBOX_ALL_DOOR_LOCK", CarProps.TBOX_ALL_DOOR_LOCK, CarProps.AREA_GLOBAL, if (lock) 1 else 0),
+            ),
+            CarProps.DOOR_LOCK, doorAreas[0], 5000,
+        ) { v -> ((v as? Number)?.toInt() == 1 || v == true) == lock }
+        return true
+    }
+
+    /** Open the trunk — parked only. No readable trunk state yet, so it is reported as "sent". */
+    fun openTrunk(): Boolean {
+        val label = "فتح الشنطة"
+        if (!isParked()) { logLine("✋ $label: العربية مش راكنة (P والسرعة 0)"); report(label, false); return false }
+        command(label, listOf(Attempt("LOCK_TRUNK", CarProps.LOCK_TRUNK, CarProps.AREA_GLOBAL, 1)),
+            CarProps.LOCK_TRUNK, CarProps.AREA_GLOBAL, 0, null)
+        return true
     }
 
     /** 0 = closed, 100 = fully open (verified for WINDOW_POS). */
