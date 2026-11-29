@@ -317,7 +317,47 @@ class MainActivity : Activity() {
 
     private fun fmtC(c: Float) = if (c % 1f == 0f) c.toInt().toString() else String.format(Locale.US, "%.1f", c)
 
+    // ------------------------------------------------------------------ greeting by touch
+
+    private val namePrefs by lazy { getSharedPreferences("ex2names", MODE_PRIVATE) }
+
+    private fun recentNames(): List<String> =
+        namePrefs.getString("recent", "")!!.split("|").filter { it.isNotBlank() }
+
+    private fun rememberName(name: String) {
+        val list = (listOf(name) + recentNames().filter { it != name }).take(6)
+        namePrefs.edit().putString("recent", list.joinToString("|")).apply()
+    }
+
+    /** Tap the avatar: greet someone who just got in. */
+    private fun greetSheet() {
+        showSheet("greet", "رحّب بحد ركب معاك") { body ->
+            val names = recentNames()
+            if (names.isNotEmpty()) {
+                for (row in names.chunked(3)) {
+                    body.addView(sheetRow(*row.map { n -> sheetButton(n) { hideSheet(); greet(n) } }.toTypedArray()),
+                        lp(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+                }
+            }
+            val input = EditText(this).apply {
+                hint = "اكتب الاسم…"
+                setTextColor(th.text)
+                setHintTextColor(th.muted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * TS)
+                background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(th.inner); setStroke(dp(1), th.line) }
+                setPadding(dp(18), dp(14), dp(18), dp(14))
+            }
+            body.addView(sheetRow(input, sheetButton("رحّب", primary = true) {
+                val n = input.text.toString().trim()
+                if (n.isNotEmpty()) { hideSheet(); greet(n) }
+            }), lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) })
+            body.addView(text(14f, th.muted, value = "أو دوس زرار الكلام في الدريكسيون وقول: «قول أهلاً وسهلاً يا …»")
+                .apply { setPadding(0, dp(12), 0, 0) })
+        }
+    }
+
     private fun greet(name: String) {
+        rememberName(name)
         val fem = IntentParser.isFemale(name)
         avatar.waving = true
         handler.postDelayed({ avatar.waving = false }, 5000)
@@ -929,7 +969,7 @@ class MainActivity : Activity() {
         val box = FrameLayout(this)
         avatar = Avatar3DView(this).apply {
             isClickable = true
-            setOnClickListener { say("أهلاً! دوس على زرار الكلام اللي في الدريكسيون وكلّمني.", 4000, speak = false) }
+            setOnClickListener { greetSheet() }
         }
         box.addView(avatar, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { topMargin = dp(70) })
         bubble = text(19f, th.text).apply {
@@ -1017,7 +1057,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(10), dp(14), dp(10))
             maxLines = 2
         }
-        col.addView(lastCmdView, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        // "Last command" lives in ⚙️ → التحكم والسجل; failures are said in the bubble.
         return col
     }
 
