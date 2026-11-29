@@ -333,6 +333,39 @@ class MainActivity : Activity() {
         )
     }
 
+    /**
+     * Flyme has no system TTS settings page, so open the engine's own screens directly:
+     * first the standard intents (targeted at the engine), then any exported activity in the
+     * engine package whose name looks like settings / voice data.
+     */
+    private fun openTtsSettings() {
+        val pkgs = listOf("com.google.android.tts", "com.reecedunn.espeak")
+        val intents = mutableListOf<android.content.Intent>()
+        for (pkg in pkgs) {
+            intents += android.content.Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(pkg)
+            intents += android.content.Intent("android.speech.tts.engine.CHECK_TTS_DATA").setPackage(pkg)
+            try {
+                val info = packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.GET_ACTIVITIES)
+                info.activities?.filter { it.exported }
+                    ?.sortedByDescending { a ->
+                        val n = a.name.lowercase()
+                        (if ("voice" in n) 2 else 0) + (if ("settings" in n) 3 else 0) + (if ("data" in n) 1 else 0)
+                    }
+                    ?.forEach { a -> intents += android.content.Intent().setClassName(pkg, a.name) }
+            } catch (_: Throwable) {}
+        }
+        intents += android.content.Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+        intents += android.content.Intent("com.android.settings.TTS_SETTINGS")
+        val ok = intents.any { i ->
+            try {
+                if (i.resolveActivity(packageManager) == null) false
+                else { startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+            } catch (_: Throwable) { false }
+        }
+        if (!ok) say(tr("مش لاقي إعدادات محرك الصوت. اتأكد إن Speech Services by Google متسطّب.",
+            "Couldn't open the voice engine settings. Is Speech Services by Google installed?"), 6000, speak = false)
+    }
+
     private fun fmtC(c: Float) = if (c % 1f == 0f) c.toInt().toString() else String.format(Locale.US, "%.1f", c)
 
     // ------------------------------------------------------------------ greeting by touch
@@ -892,16 +925,7 @@ class MainActivity : Activity() {
                 7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
                 6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
                 8 -> downloadVoiceModel()
-                11 -> {
-                    val intents = listOf(
-                        android.content.Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
-                        android.content.Intent("com.android.settings.TTS_SETTINGS"),
-                    )
-                    val ok = intents.any { i ->
-                        try { startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Throwable) { false }
-                    }
-                    if (!ok) say(tr("مش لاقي إعدادات محرك الصوت على الشاشة.", "Couldn't open the voice engine settings."), 5000, speak = false)
-                }
+                11 -> openTtsSettings()
                 10 -> {
                     Lang.set(this, !Lang.en)
                     voice.applyLanguage()
