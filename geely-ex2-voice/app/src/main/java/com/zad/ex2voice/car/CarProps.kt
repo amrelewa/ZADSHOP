@@ -38,6 +38,18 @@ object CarProps {
     const val DOOR_LOCK = 0x264020AA                 // int, door areas (read now, write later — parked only)
     const val WINDOW_POS = 0x234020AB                // int 0..100 per window
 
+    // ---------------- Battery % / range CANDIDATES (names from the car's own property dump) ----------------
+    // Read-only. Names checked: none contain MCU / OTA / FOTA / CLEAR / ATE_ / ANTITHEFT / FACTORY_RESET.
+    const val ED_EV_BATTERY_PERCENTAGE = 0x2140a6ed
+    const val BMSH_TBOX_SOC_HOP2 = 0x2140a83b
+    const val VCU_BATTERY_ELECTRIC_DTE = 0x2140a86e
+    const val EV_REMAINING = 0x21408022
+    const val PURE_ELECTRIC_MILEAGE = 0x2140a164
+    const val AP_TOTAL_MIL_REMAINING = 0x2140301b
+    const val IPK_CHARGING_ENDURANCE_MILEAGE = 0x2140a6ae
+    const val IPK_GRAPH_RANGE_OPTION = 0x2140a6a9
+    const val DRIVE_MILEAGE = 0x2740a679             // areas 1, 2
+
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
     const val HVAC_AC_ON = 0x21401023
@@ -90,6 +102,15 @@ object CarProps {
         PropSpec("fan", ZONED_FAN_SPEED_SETPOINT, intArrayOf(AREA_HVAC_ALL), "Fan speed"),
         PropSpec("auto", HVAC_AUTO_ON, intArrayOf(AREA_HVAC_ALL), "HVAC auto"),
         PropSpec("recirc", HVAC_RECIRC_ON, intArrayOf(AREA_HVAC_ALL), "Recirculation"),
+        PropSpec("socPct", ED_EV_BATTERY_PERCENTAGE, intArrayOf(AREA_GLOBAL), "? ED_EV_BATTERY_PERCENTAGE"),
+        PropSpec("socBms", BMSH_TBOX_SOC_HOP2, intArrayOf(AREA_GLOBAL), "? BMSH_TBOX_SOC_HOP2"),
+        PropSpec("dte", VCU_BATTERY_ELECTRIC_DTE, intArrayOf(AREA_GLOBAL), "? VCU_BATTERY_ELECTRIC_DTE"),
+        PropSpec("evRemaining", EV_REMAINING, intArrayOf(AREA_GLOBAL), "? EV_REMAINING"),
+        PropSpec("pureElecMileage", PURE_ELECTRIC_MILEAGE, intArrayOf(AREA_GLOBAL), "? PURE_ELECTRIC_MILEAGE"),
+        PropSpec("apTotalRemaining", AP_TOTAL_MIL_REMAINING, intArrayOf(AREA_GLOBAL), "? AP_TOTAL_MIL_REMAINING"),
+        PropSpec("chgEndurance", IPK_CHARGING_ENDURANCE_MILEAGE, intArrayOf(AREA_GLOBAL), "? IPK_CHARGING_ENDURANCE_MILEAGE"),
+        PropSpec("rangeOption", IPK_GRAPH_RANGE_OPTION, intArrayOf(AREA_GLOBAL), "? IPK_GRAPH_RANGE_OPTION (std/dyn?)"),
+        PropSpec("driveMileage", DRIVE_MILEAGE, intArrayOf(1, 2), "? DRIVE_MILEAGE"),
         PropSpec("brakePedal", BRAKE_PEDAL, intArrayOf(AREA_GLOBAL), "Brake pedal"),
         PropSpec("speed", PERF_VEHICLE_SPEED, intArrayOf(AREA_GLOBAL), "Vehicle speed (m/s)"),
         PropSpec("gear", GEAR_SELECTION, intArrayOf(AREA_GLOBAL), "Gear"),

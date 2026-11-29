@@ -122,6 +122,10 @@ class MainActivity : Activity() {
 
     /** EV_BATTERY_LEVEL returned 150000.0 on the car — not a %. Show % only if a capacity makes sense. */
     private fun batteryText(): String {
+        for (key in listOf("socPct", "socBms")) {
+            val v = (repo.value(key) as? Number)?.toFloat()
+            if (v != null && v > 0f && v <= 100f) return String.format(Locale.US, "%.0f %%  [%s]", v, key)
+        }
         val level = (repo.value("battery") as? Number)?.toFloat() ?: return "–"
         val cap = (repo.value("batteryCapacity") as? Number)?.toFloat()
         if (level in 0f..100f) return String.format(Locale.US, "%.0f %%", level)
