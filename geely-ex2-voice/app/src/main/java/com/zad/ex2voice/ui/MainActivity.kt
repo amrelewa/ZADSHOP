@@ -43,6 +43,8 @@ class MainActivity : Activity() {
     private lateinit var repo: VehicleRepository
     private lateinit var wifi: WifiController
     private lateinit var voice: VoiceController
+    private var voiceKeyReceiver: android.content.BroadcastReceiver? = null
+    private val ECARX_VOICE_ACTION = "ecarx.intent.action.ECARX_KEY_RVOICEASSIST_EVENT"
     private val handler = Handler(Looper.getMainLooper())
     private val onUpdate = VehicleRepository.Listener { render() }
 
@@ -129,6 +131,11 @@ class MainActivity : Activity() {
         }
         // Voice commands only start from the steering-wheel voice key (or the ⚙️ test item).
         repo.onVoiceKey = { voice.listen() }
+        // Flyme's KeyServer broadcasts this when the steering-wheel voice button is released.
+        voiceKeyReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { repo.triggerVoice("ECARX broadcast") }
+        }
+        registerReceiver(voiceKeyReceiver, android.content.IntentFilter(ECARX_VOICE_ACTION))
         repo.onCommandResult = { label, ok ->
             if (!ok) say("معلش، العربية ما استجابتش لـ«$label».")
         }
@@ -139,6 +146,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         try { wifi.stop() } catch (_: Throwable) {}
+        try { voiceKeyReceiver?.let { unregisterReceiver(it) } } catch (_: Throwable) {}
         try { voice.stop() } catch (_: Throwable) {}
         repo.removeListener(onUpdate)
         repo.stop()

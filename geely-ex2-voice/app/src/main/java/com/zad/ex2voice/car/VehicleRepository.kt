@@ -366,9 +366,17 @@ class VehicleRepository(private val context: Context) {
         lastVoiceCtrl = v
         val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
         if (prev != null && prev != v) lastVoiceKey = "VOICE_CTRL $prev→$v ($source) @ $ts"
-        if (prev == null || prev == v || v == 0) return
+        // Verified from logcat: press = 1, release = 3.
+        if (prev == null || prev == v || v != 1) return
+        triggerVoice("VOICE_CTRL")
+    }
+
+    /** Start listening (debounced: the key property and Flyme's broadcast both arrive per press). */
+    fun triggerVoice(source: String) {
         if (now() - lastVoiceTrigger < 1500) return
         lastVoiceTrigger = now()
+        val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        lastVoiceKey = "voice key via $source @ $ts"
         main.post { onVoiceKey?.invoke(false) }
         notifyMain()
     }
