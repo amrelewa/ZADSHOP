@@ -1,10 +1,15 @@
 package com.zad.ex2voice.ui
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -13,45 +18,149 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import com.zad.ex2voice.car.CarProps
 import com.zad.ex2voice.car.VehicleRepository
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 /**
- * Phase 1 — READ-ONLY dashboard.
- * Left/right columns of live tiles, avatar placeholder + mic button in the middle,
- * and a Diagnostics panel that shows the raw value / area / config of every property
- * so the IDs and areas in CarProps can be verified on the real car.
+ * Main screen: animated weather scene, clock/date, glass cards for the vehicle and
+ * climate (with working controls), and the avatar in the middle.
+ * Diagnostics and the raw Controls/log panel live behind the ⚙️ button for maintenance.
  */
 class MainActivity : Activity() {
 
     private lateinit var repo: VehicleRepository
-    private val tiles = HashMap<String, Tile>()
+    private val handler = Handler(Looper.getMainLooper())
+    private val onUpdate = VehicleRepository.Listener { render() }
+
+    // ------------------------------------------------------------------ theme
+
+    private class Theme(
+        val card: Int, val line: Int, val text: Int, val muted: Int, val inner: Int,
+        val accent: Int, val warm: Int, val good: Int, val activeBg: Int,
+    )
+
+    private val nightTheme = Theme(
+        card = 0x99101820.toInt(), line = 0x26FFFFFF, text = 0xFFF2F6FA.toInt(), muted = 0xFFB0BECC.toInt(),
+        inner = 0x14FFFFFF, accent = 0xFF3FB8FF.toInt(), warm = 0xFFFFB45E.toInt(), good = 0xFF3DDC97.toInt(),
+        activeBg = 0x553FB8FF,
+    )
+    private val dayTheme = Theme(
+        card = 0xB3FFFFFF.toInt(), line = 0x1F0E1621, text = 0xFF0E1621.toInt(), muted = 0xFF46566A.toInt(),
+        inner = 0x8CFFFFFF.toInt(), accent = 0xFF1673B8.toInt(), warm = 0xFFB35C00.toInt(), good = 0xFF11845A.toInt(),
+        activeBg = 0x401673B8,
+    )
+    private var th = nightTheme
+    private var isNight = true
+
+    private var weatherOverride: WeatherView.Mode? = null
+
+    // ------------------------------------------------------------------ views
+
+    private lateinit var weather: WeatherView
+    private lateinit var clockView: TextView
+    private lateinit var dateView: TextView
+    private lateinit var skyLine: TextView
+    private lateinit var wifiChip: TextView
+    private lateinit var bubble: TextView
+    private lateinit var avatar: AvatarView
+
+    private lateinit var ring: RingView
+    private lateinit var batteryPct: TextView
+    private lateinit var rangeView: TextView
+    private lateinit var odoView: TextView
+    private lateinit var outsideView: TextView
+    private lateinit var doorsView: TextView
+    private lateinit var windowsStatus: TextView
+    private val windowBars = HashMap<Int, Pair<View, View>>()
+
+    private lateinit var powerChip: TextView
+    private lateinit var tempView: TextView
+    private lateinit var tempBar: TempBarView
+    private lateinit var fanLabel: TextView
+    private lateinit var fanBars: FanBarsView
+    private lateinit var acTile: TextView
+    private lateinit var recircTile: TextView
+    private lateinit var lastCmdView: TextView
+
+    // maintenance overlay
+    private lateinit var overlay: View
     private lateinit var statusView: TextView
     private lateinit var diagView: TextView
     private lateinit var diagScroll: ScrollView
-    private lateinit var dashboard: View
+    private lateinit var ctrlScroll: ScrollView
+    private lateinit var logView: TextView
+    private lateinit var enableBtn: Button
+    private lateinit var fanNowView: TextView
+    private lateinit var tempNowView: TextView
 
-    private val onUpdate = VehicleRepository.Listener { render() }
+    // transient bubble message (e.g. voice key, greeting)
+    private var bubbleOverride: String? = null
+    private var bubbleUntil = 0L
+
+    // ------------------------------------------------------------------ lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(buildUi())
         repo = VehicleRepository(this)
+        computeDayNight()
+        setContentView(buildUi())
         repo.addListener(onUpdate)
+        repo.onVoiceKey = { long ->
+            say(if (long) "سامعك… (الأوامر الصوتية جاية في النسخة الجاية)" else "سامعك… (الأوامر الصوتية جاية في النسخة الجاية)")
+        }
         repo.start()
-        render()
+        handler.post(tick)
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         repo.removeListener(onUpdate)
         repo.stop()
         super.onDestroy()
     }
 
-    // Shows any hardware key (e.g. the steering-wheel voice button) so we can learn its code.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val wasNight = isNight
+        computeDayNight()
+        if (wasNight != isNight) { setContentView(buildUi()); render() }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val wasNight = isNight
+            computeDayNight()
+            if (wasNight != isNight) setContentView(buildUi())
+            render()
+            handler.postDelayed(this, 15_000)
+        }
+    }
+
+    /** Follows the car's day/night (system UI mode); falls back to the clock. */
+    private fun computeDayNight() {
+        val mode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        isNight = when (mode) {
+            Configuration.UI_MODE_NIGHT_YES -> true
+            Configuration.UI_MODE_NIGHT_NO -> {
+                val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                h >= 18 || h < 6
+            }
+            else -> {
+                val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                h >= 18 || h < 6
+            }
+        }
+        th = if (isNight) nightTheme else dayTheme
+    }
+
+    // Hardware keys are shown in the maintenance panel (to learn the steering-wheel codes).
     private var lastKey: String = ""
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -65,155 +174,503 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ render
 
+    private fun num(key: String): Number? = repo.value(key) as? Number
+    private fun on(key: String): Boolean = repo.value(key).let { it == true || (it as? Number)?.toInt() == 1 }
+
+    private fun say(text: String, ms: Long = 5000) {
+        bubbleOverride = text
+        bubbleUntil = System.currentTimeMillis() + ms
+        avatar.talking = true
+        handler.postDelayed({ avatar.talking = false; render() }, ms.coerceAtMost(3500))
+        render()
+    }
+
     private fun render() {
-        statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
-            (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
-            (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
-        statusView.setTextColor(if (repo.connected) GOOD else WARN)
+        if (!::clockView.isInitialized) return
+        val now = Date()
+        clockView.text = SimpleDateFormat("h:mm", Locale("ar", "EG")).format(now)
+        dateView.text = SimpleDateFormat("EEEE d MMMM", Locale("ar", "EG")).format(now)
 
-        setTile("battery", batteryText())
-        val miles = repo.get("driveMileage")
-        val odo = (repo.value("odo") as? Number)?.takeIf { it.toFloat() > 0f } ?: repo.value("bmsOdo")
-        val trip = miles[2]?.takeIf { it.error == null }?.value
-        setTile("range", fmtInt(repo.value("range"), "%d km (std)") +
-            "\nODO ${fmtFloat(odo, "%.0f")} · trip ${fmtFloat(trip, "%.1f")}")
-        setTile("outsideTemp", fmtFloat(repo.value("outsideTemp"), "%.1f °C"))
-        // HVAC_POWER_ON (0x2140102E) reads 0 whether the A/C is on or off on this car,
-        // so derive "on" from fan speed > 0 or compressor on.
-        val fanNow = (repo.value("fan") as? Number)?.toInt() ?: 0
-        val acNow = repo.value("acOn").let { it == true || (it as? Number)?.toInt() == 1 }
-        setTile("hvacPower", if (repo.value("fan") == null && repo.value("acOn") == null) "–"
-            else if (fanNow > 0 || acNow) "ON" else "OFF")
-        setTile("acOn", onOff(repo.value("acOn")))
-        setTile("fan", fmtInt(repo.value("fan"), "%d / ${CarProps.FAN_MAX}"))
-        setTile("recirc", onOff(repo.value("recirc")))
+        val mode = weatherOverride ?: if (isNight) WeatherView.Mode.NIGHT else WeatherView.Mode.SUN
+        weather.mode = mode
+        val outside = num("outsideTemp")?.toFloat()
+        val modeName = when (mode) {
+            WeatherView.Mode.SUN -> "مشمس"; WeatherView.Mode.CLOUD -> "غيوم"
+            WeatherView.Mode.RAIN -> "مطر"; WeatherView.Mode.NIGHT -> "ليل"
+        }
+        skyLine.text = modeName + (outside?.let { String.format(Locale.US, " · برّه %.0f°", it) } ?: "")
+        wifiChip.text = wifiText()
 
-        val temps = repo.get("tempSet")
-        // Polled values only (events carry a transient °C value right after a change).
-        fun t(vararg areas: Int) = areas.asSequence()
-            .mapNotNull { temps[it]?.takeIf { r -> r.error == null && r.source == "poll" }?.value }.firstOrNull()
-        val l = t(CarProps.AREA_TEMP_LEFT, CarProps.AREA_SEAT_ROW1_LEFT)
-        val r = t(CarProps.AREA_TEMP_RIGHT, CarProps.AREA_SEAT_ROW1_RIGHT)
-        setTile("tempSet", "${stableTemp(l)}   (raw ${fmtFloat(l, "%.0f")})")
+        // battery / range
+        val pct = num("socPct")?.toFloat()?.takeIf { it > 0f && it <= 100f }
+        ring.fraction = (pct ?: 0f) / 100f
+        ring.color = when {
+            pct == null -> th.muted
+            pct < 20f -> 0xFFE5484D.toInt()
+            pct < 40f -> th.warm
+            else -> th.good
+        }
+        batteryPct.text = pct?.let { String.format(Locale.US, "%.0f٪", it) } ?: "–"
+        rangeView.text = num("range")?.let { String.format(Locale.US, "%d", it.toInt()) } ?: "–"
+        val odo = num("odo")?.takeIf { it.toFloat() > 0f } ?: num("bmsOdo")
+        val trip = repo.get("driveMileage")[2]?.takeIf { it.error == null }?.value as? Number
+        odoView.text = "العداد ${odo?.let { String.format(Locale.US, "%.0f", it.toFloat()) } ?: "–"}" +
+            "  ·  الرحلة ${trip?.let { String.format(Locale.US, "%.1f", it.toFloat()) } ?: "–"}"
+        outsideView.text = outside?.let { String.format(Locale.US, "%.0f°", it) } ?: "–"
 
-        val win = repo.get("windowPos")
-        fun w(a: Int) = win[a]?.takeIf { it.error == null }?.value?.toString() ?: "–"
-        setTile(
-            "windowPos",
-            "FL ${w(CarProps.AREA_WIN_FL)}  FR ${w(CarProps.AREA_WIN_FR)}\n" +
-                "RL ${w(CarProps.AREA_WIN_RL)}  RR ${w(CarProps.AREA_WIN_RR)}"
-        )
-
-        // Verified: per door 1 = locked, 0 = unlocked.
+        // doors (verified: 1 locked, 0 unlocked)
         val doorNames = mapOf(0x1 to "قدّام شمال", 0x4 to "قدّام يمين", 0x10 to "ورا شمال", 0x40 to "ورا يمين")
         val perDoor = repo.get("doorLock").values.filter { it.error == null && it.value is Number }
-        val doorText = when {
+        doorsView.text = when {
             perDoor.isEmpty() -> "–"
-            perDoor.all { (it.value as Number).toInt() == 1 } -> "مقفولة 🔒"
-            perDoor.none { (it.value as Number).toInt() == 1 } -> "مفتوحة 🔓"
-            else -> "مفتوح: " + perDoor.filter { (it.value as Number).toInt() != 1 }
-                .joinToString("، ") { doorNames[it.areaId] ?: CarProps.hex(it.areaId) }
+            perDoor.all { (it.value as Number).toInt() == 1 } -> "مقفولة"
+            perDoor.none { (it.value as Number).toInt() == 1 } -> "مفتوحة"
+            else -> perDoor.filter { (it.value as Number).toInt() != 1 }
+                .joinToString("، ") { doorNames[it.areaId] ?: "?" } + " مفتوح"
         }
-        setTile("doorLock", doorText)
 
-        val speedMs = (repo.value("speed") as? Number)?.toFloat()
-        val speedText = speedMs?.let { String.format(Locale.US, "%.0f km/h", it * 3.6f) } ?: "–"
-        setTile(
-            "parked",
-            "${gearName(repo.value("gear"))} · $speedText\nbrake pedal: ${repo.value("brakePedal") ?: "–"}" +
-                (if (isParked()) "\nPARKED ✓" else "")
-        )
-
-        if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
-        roView.text = if (repo.writesEnabled) "CONTROL ON" else "READ-ONLY"
-        roView.setTextColor(if (repo.writesEnabled) GOOD else WARN)
-        if (ctrlScroll.visibility == View.VISIBLE) {
-            logView.text = repo.writeLog().ifEmpty { "(لسه مفيش أوامر)" }
-            enableBtn.text = if (repo.writesEnabled) "✅ التحكم مفعّل — دوس للإيقاف" else "🔒 تفعيل التحكم"
-            fanNowView.text = "المروحة: ${repo.value("fan") ?: "–"}"
-            tempNowView.text = "الحرارة: ${repo.currentTempC()?.let { String.format(Locale.US, "%.1f°", it) } ?: "–"}"
+        // windows (0 closed … 100 open)
+        val win = repo.get("windowPos")
+        var anyOpen = false
+        for ((area, bars) in windowBars) {
+            val v = (win[area]?.takeIf { it.error == null }?.value as? Number)?.toInt()?.coerceIn(0, 100) ?: 0
+            if (v > 2) anyOpen = true
+            (bars.first.layoutParams as LinearLayout.LayoutParams).weight = v.toFloat().coerceAtLeast(0.01f)
+            (bars.second.layoutParams as LinearLayout.LayoutParams).weight = (100 - v).toFloat().coerceAtLeast(0.01f)
+            bars.first.requestLayout()
         }
-    }
+        windowsStatus.text = if (anyOpen) "فيه إزاز مفتوح" else "كله مقفول"
+        windowsStatus.setTextColor(if (anyOpen) th.warm else th.good)
 
-    /** EV_BATTERY_LEVEL returned 150000.0 on the car — not a %. Show % only if a capacity makes sense. */
-    private fun batteryText(): String {
-        for (key in listOf("socPct", "socBms")) {
-            val v = (repo.value(key) as? Number)?.toFloat()
-            if (v != null && v > 0f && v <= 100f) return String.format(Locale.US, "%.0f %%  [%s]", v, key)
+        // climate
+        val fan = num("fan")?.toInt() ?: 0
+        val ac = on("acOn")
+        val hvacOn = fan > 0 || ac
+        powerChip.text = if (hvacOn) "شغّال" else "مقفول"
+        powerChip.background = pill(if (hvacOn) th.accent else Color.TRANSPARENT, if (hvacOn) th.accent else th.line)
+        powerChip.setTextColor(if (hvacOn) 0xFF04121F.toInt() else th.text)
+
+        val rawTemp = repo.get("tempSet")[CarProps.AREA_SEAT_ROW1_LEFT]
+            ?.takeIf { it.error == null && it.source == "poll" }?.value as? Number
+        val c = stableTempC(rawTemp?.toFloat())
+        tempView.text = c?.let { if (it % 1f == 0f) String.format(Locale.US, "%.0f°", it) else String.format(Locale.US, "%.1f°", it) } ?: "–"
+        tempBar.fraction = c?.let { (it - CarProps.TEMP_C_MIN) / (CarProps.TEMP_C_MAX - CarProps.TEMP_C_MIN) } ?: 0.5f
+        fanLabel.text = "$fan / ${CarProps.FAN_MAX}"
+        fanBars.level = fan
+        styleToggle(acTile, ac)
+        styleToggle(recircTile, on("recirc"))
+
+        val last = repo.writeLog().lineSequence().firstOrNull()
+        lastCmdView.text = last?.let { "آخر أمر: ${it.substringAfter("  ").trim()}" }
+            ?: if (repo.writesEnabled) "التحكم مفعّل" else "دوس على أي زرار تحكم وهيسألك تفعّله"
+
+        // bubble
+        val nowMs = System.currentTimeMillis()
+        bubble.text = if (bubbleOverride != null && nowMs < bubbleUntil) bubbleOverride else {
+            bubbleOverride = null
+            val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val greet = if (h in 5..11) "صباح الخير" else "مساء الخير"
+            val parts = mutableListOf<String>()
+            pct?.let { parts += String.format(Locale.US, "البطارية %.0f٪", it) }
+            num("range")?.let { parts += "فاضل ${it.toInt()} كم" }
+            if (parts.isEmpty()) "$greet!" else "$greet! " + parts.joinToString(" و") + "."
         }
-        val level = (repo.value("battery") as? Number)?.toFloat() ?: return "–"
-        val cap = (repo.value("batteryCapacity") as? Number)?.toFloat()
-        if (level in 0f..100f) return String.format(Locale.US, "%.0f %%", level)
-        // On this car both EV_BATTERY_LEVEL and capacity return a constant 150000 — not real.
-        if (cap != null && cap > 0f && level < cap) {
-            return String.format(Locale.US, "%.0f %%\nraw %.0f / %.0f", level * 100f / cap, level, cap)
+
+        // maintenance overlay
+        if (overlay.visibility == View.VISIBLE) {
+            statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
+                (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
+                (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
+            if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
+            if (ctrlScroll.visibility == View.VISIBLE) {
+                logView.text = repo.writeLog().ifEmpty { "(لسه مفيش أوامر)" }
+                enableBtn.text = if (repo.writesEnabled) "✅ التحكم مفعّل — دوس للإيقاف" else "🔒 تفعيل التحكم"
+                fanNowView.text = "المروحة: $fan"
+                tempNowView.text = "الحرارة: ${c?.let { String.format(Locale.US, "%.1f°", it) } ?: "–"}"
+            }
         }
-        return String.format(Locale.US, "? (raw %.0f)", level)
-    }
-
-    private fun gearName(v: Any?): String = when ((v as? Number)?.toInt()) {
-        null -> "gear –"
-        CarProps.GEAR_NEUTRAL -> "N"
-        CarProps.GEAR_REVERSE -> "R"
-        CarProps.GEAR_PARK -> "P (4)"
-        CarProps.GEAR_DRIVE -> "D"
-        else -> "gear $v"
-    }
-
-    /** Parked = gear P AND speed ~0. Used later to gate trunk / unlock. */
-    private fun isParked(): Boolean {
-        val gear = (repo.value("gear") as? Number)?.toInt() ?: return false
-        val speed = (repo.value("speed") as? Number)?.toFloat() ?: return false
-        return gear == CarProps.GEAR_PARK && kotlin.math.abs(speed) < 0.3f
     }
 
     private var lastRaw: Float? = null
-    private var shownTemp: String = "–"
+    private var shownC: Float? = null
 
-    /** Shows the temp only once the same raw value is seen twice in a row. */
-    private fun stableTemp(v: Any?): String {
-        val raw = (v as? Number)?.toFloat() ?: return shownTemp
-        if (raw == lastRaw && raw in 0f..30f) {
-            val c = CarProps.tempRawToC(raw)
-            shownTemp = if (c % 1f == 0f) String.format(Locale.US, "%.0f°", c) else String.format(Locale.US, "%.1f°", c)
-        }
+    /** Car stores a step index (°C = 17 + raw/2); show only once the same raw repeats. */
+    private fun stableTempC(raw: Float?): Float? {
+        if (raw == null) return shownC
+        if (raw == lastRaw && raw in 0f..30f) shownC = CarProps.tempRawToC(raw)
         lastRaw = raw
-        return shownTemp
+        return shownC
     }
 
-    private fun setTile(key: String, text: String) {
-        tiles[key]?.value?.text = text
+    private fun wifiText(): String = try {
+        @Suppress("DEPRECATION")
+        val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+        if (!wm.isWifiEnabled) "واي فاي مقفول" else {
+            @Suppress("DEPRECATION")
+            val ssid = wm.connectionInfo?.ssid?.trim('"')
+            if (ssid.isNullOrBlank() || ssid == "<unknown ssid>") "واي فاي · مش متوصل" else ssid
+        }
+    } catch (t: Throwable) { "واي فاي" }
+
+    // ------------------------------------------------------------------ control
+
+    /** Writes are experimental: ask once per app start before the first command. */
+    private fun control(action: () -> Unit) {
+        if (repo.writesEnabled) { action(); return }
+        AlertDialog.Builder(this)
+            .setTitle("التحكم في العربية")
+            .setMessage("التحكم لسه تجريبي. كل أمر بيتأكد من العربية بعد ما يتبعت، ولو اترفض هيظهر في «آخر أمر».\n\nتفعّله لحد ما تقفل التطبيق؟")
+            .setPositiveButton("فعّل") { _, _ -> repo.writesEnabled = true; action(); render() }
+            .setNegativeButton("لأ", null)
+            .show()
     }
 
-    private fun fmtFloat(v: Any?, pattern: String): String =
-        (v as? Number)?.let { String.format(Locale.US, pattern, it.toFloat()) } ?: "–"
-
-    private fun fmtInt(v: Any?, pattern: String): String =
-        (v as? Number)?.let { String.format(Locale.US, pattern, it.toInt()) } ?: "–"
-
-    /** Vendor HVAC props are INT32 (1/0) on this car; standard ones are Boolean. Show raw too. */
-    private fun onOff(v: Any?): String = when (v) {
-        null -> "–"
-        is Boolean -> if (v) "ON" else "OFF"
-        is Number -> (if (v.toInt() != 0) "ON" else "OFF") + "  (${v})"
-        else -> v.toString()
+    private fun windowsDialog() {
+        val items = arrayOf(
+            "افتح كل الإزاز", "اقفل كل الإزاز",
+            "افتح قدّام شمال", "اقفل قدّام شمال", "افتح قدّام يمين", "اقفل قدّام يمين",
+            "افتح ورا شمال", "اقفل ورا شمال", "افتح ورا يمين", "اقفل ورا يمين",
+        )
+        val all = listOf(
+            CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
+            CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
+        )
+        AlertDialog.Builder(this)
+            .setTitle("الإزاز")
+            .setItems(items) { _, i ->
+                control {
+                    when (i) {
+                        0 -> all.forEach { (a, n) -> repo.setWindow(a, n, 100) }
+                        1 -> all.forEach { (a, n) -> repo.setWindow(a, n, 0) }
+                        else -> {
+                            val (a, n) = all[(i - 2) / 2]
+                            repo.setWindow(a, n, if ((i - 2) % 2 == 0) 100 else 0)
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
-    // ---------------------------------------------------------------------- UI
+    // ------------------------------------------------------------------ building blocks
 
-    private class Tile(val root: LinearLayout, val value: TextView)
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    private lateinit var roView: TextView
-    private lateinit var ctrlScroll: ScrollView
-    private lateinit var logView: TextView
-    private lateinit var enableBtn: Button
-    private lateinit var fanNowView: TextView
-    private lateinit var tempNowView: TextView
+    private fun pill(fill: Int, stroke: Int, radius: Float = dpf(22f)) = GradientDrawable().apply {
+        cornerRadius = radius
+        setColor(fill)
+        setStroke(dp(1), stroke)
+    }
+
+    private fun glass(radius: Float = dpf(22f)) = GradientDrawable().apply {
+        cornerRadius = radius
+        setColor(th.card)
+        setStroke(dp(1), th.line)
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = glass()
+        setPadding(dp(18), dp(14), dp(18), dp(14))
+    }
+
+    private fun text(sizeSp: Float, color: Int = th.text, bold: Boolean = false, value: String = "–") =
+        TextView(this).apply {
+            text = value
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            includeFontPadding = false
+        }
+
+    private fun roundButton(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextColor(th.text)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(th.inner)
+            setStroke(dp(1), th.line)
+        }
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun styleToggle(v: TextView, active: Boolean) {
+        v.background = GradientDrawable().apply {
+            cornerRadius = dpf(18f)
+            setColor(if (active) th.activeBg else th.card)
+            setStroke(dp(1), if (active) th.accent else th.line)
+        }
+        v.setTextColor(if (active) th.text else th.muted)
+    }
+
+    private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
+
+    // ------------------------------------------------------------------ UI
+
+    private fun buildUi(): View {
+        val root = FrameLayout(this).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        weather = WeatherView(this)
+        root.addView(weather, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(32), dp(22), dp(32), dp(34))
+        }
+        content.addView(buildTopBar(), lp(MATCH_PARENT, WRAP_CONTENT))
+
+        val main = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        main.addView(buildVehicleColumn(), lp(0, MATCH_PARENT, 0.95f))
+        main.addView(buildCenter(), lp(0, MATCH_PARENT, 1.15f).apply { marginStart = dp(20); marginEnd = dp(20) })
+        main.addView(buildClimateColumn(), lp(0, MATCH_PARENT, 1.05f))
+        content.addView(main, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(16) })
+        root.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        overlay = buildOverlay()
+        root.addView(overlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        render()
+        return root
+    }
+
+    private fun buildTopBar(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        clockView = text(52f, Color.WHITE, bold = true).apply { setShadowLayer(12f, 0f, 2f, 0x66000000) }
+        bar.addView(clockView)
+        val dateCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), 0, dp(18), 0) }
+        dateView = text(19f, Color.WHITE, bold = true).apply { setShadowLayer(10f, 0f, 2f, 0x66000000) }
+        skyLine = text(15f, 0xE6FFFFFF.toInt()).apply { setShadowLayer(10f, 0f, 2f, 0x66000000) }
+        dateCol.addView(dateView)
+        dateCol.addView(skyLine, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        bar.addView(dateCol)
+        bar.addView(View(this), lp(0, 1, 1f))
+
+        wifiChip = text(15f, th.text).apply {
+            background = glass(dpf(22f))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            isClickable = true
+            setOnClickListener { say("شاشة الواي فاي جاية في النسخة الجاية.") }
+        }
+        bar.addView(wifiChip)
+        val gear = text(20f, th.text, value = "⚙").apply {
+            gravity = Gravity.CENTER
+            background = glass(dpf(24f))
+            isClickable = true
+            setOnClickListener { v -> settingsMenu(v) }
+        }
+        bar.addView(gear, lp(dp(48), dp(48)).apply { marginStart = dp(10) })
+        return bar
+    }
+
+    private fun settingsMenu(anchor: View) {
+        val m = PopupMenu(this, anchor)
+        m.menu.add(0, 1, 0, "التحكم والسجل (صيانة)")
+        m.menu.add(0, 2, 1, "Diagnostics")
+        m.menu.add(0, 3, 2, if (repo.writesEnabled) "إيقاف التحكم" else "تفعيل التحكم")
+        m.menu.add(0, 4, 3, "غيّر الجو (تجربة)")
+        m.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> showPanel(ctrlScroll)
+                2 -> showPanel(diagScroll)
+                3 -> { repo.writesEnabled = !repo.writesEnabled; render() }
+                4 -> {
+                    val order = listOf(null, WeatherView.Mode.SUN, WeatherView.Mode.CLOUD, WeatherView.Mode.RAIN, WeatherView.Mode.NIGHT)
+                    weatherOverride = order[(order.indexOf(weatherOverride) + 1) % order.size]
+                    say(when (weatherOverride) {
+                        null -> "الجو رجع تلقائي."; WeatherView.Mode.SUN -> "مشمس."
+                        WeatherView.Mode.CLOUD -> "غيوم."; WeatherView.Mode.RAIN -> "مطر."; WeatherView.Mode.NIGHT -> "ليل."
+                    }, 2000)
+                }
+            }
+            true
+        }
+        m.show()
+    }
+
+    private fun buildVehicleColumn(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        // battery + range
+        val bat = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val ringBox = FrameLayout(this)
+        ring = RingView(this).apply { trackColor = th.line }
+        ringBox.addView(ring, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        batteryPct = text(24f, th.text, bold = true).apply { gravity = Gravity.CENTER }
+        ringBox.addView(batteryPct, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        bat.addView(ringBox, lp(dp(104), dp(104)))
+        val batTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        batTexts.addView(text(14f, th.muted, value = "البطارية · المسافة المتبقية"))
+        val rangeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+        rangeView = text(42f, th.text, bold = true)
+        rangeRow.addView(rangeView)
+        rangeRow.addView(text(17f, th.muted, value = " كم"))
+        batTexts.addView(rangeRow, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        odoView = text(13f, th.muted)
+        batTexts.addView(odoView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        bat.addView(batTexts)
+        col.addView(bat, lp(MATCH_PARENT, WRAP_CONTENT))
+
+        // outside temp + doors
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val out = card()
+        out.addView(text(14f, th.muted, value = "الحرارة برّه"))
+        outsideView = text(32f, th.text, bold = true)
+        out.addView(outsideView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+        row.addView(out, lp(0, WRAP_CONTENT, 1f))
+        val doors = card()
+        doors.addView(text(14f, th.muted, value = "الأبواب"))
+        doorsView = text(22f, th.text, bold = true)
+        doors.addView(doorsView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+        row.addView(doors, lp(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+        col.addView(row, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+
+        // windows
+        val wcard = card().apply { isClickable = true; setOnClickListener { windowsDialog() } }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        head.addView(text(17f, th.text, bold = true, value = "الإزاز"))
+        head.addView(View(this), lp(0, 1, 1f))
+        windowsStatus = text(14f, th.good)
+        head.addView(windowsStatus)
+        wcard.addView(head)
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val names = listOf(
+            CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
+            CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
+        )
+        for (pair in names.chunked(2)) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { i, (area, name) ->
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = pill(th.inner, Color.TRANSPARENT, dpf(14f))
+                    setPadding(dp(12), dp(10), dp(12), dp(12))
+                }
+                cell.addView(text(13f, th.muted, value = name))
+                val track = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutDirection = View.LAYOUT_DIRECTION_LTR
+                    background = pill(th.line, Color.TRANSPARENT, dpf(4f))
+                }
+                val fill = View(this).apply { background = pill(th.accent, Color.TRANSPARENT, dpf(4f)) }
+                val rest = View(this)
+                track.addView(fill, lp(0, MATCH_PARENT, 0.01f))
+                track.addView(rest, lp(0, MATCH_PARENT, 100f))
+                windowBars[area] = fill to rest
+                cell.addView(track, lp(MATCH_PARENT, dp(8)).apply { topMargin = dp(8) })
+                r.addView(cell, lp(0, WRAP_CONTENT, 1f).apply { if (i == 1) marginStart = dp(10) })
+            }
+            grid.addView(r, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+        }
+        wcard.addView(grid)
+        col.addView(wcard, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        return col
+    }
+
+    private fun buildCenter(): View {
+        val box = FrameLayout(this)
+        avatar = AvatarView(this).apply {
+            isClickable = true
+            setOnClickListener { say("أهلاً! دوس على زرار الكلام اللي في الدريكسيون وكلّمني.", 4000) }
+        }
+        box.addView(avatar, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { topMargin = dp(70) })
+        bubble = text(19f, th.text).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.25f)
+            background = GradientDrawable().apply {
+                cornerRadii = floatArrayOf(dpf(22f), dpf(22f), dpf(22f), dpf(22f), dpf(22f), dpf(22f), dpf(6f), dpf(6f))
+                setColor(th.card)
+                setStroke(dp(1), th.line)
+            }
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            maxWidth = dp(460)
+        }
+        box.addView(bubble, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        return box
+    }
+
+    private fun buildClimateColumn(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val cl = card()
+
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(text(19f, th.text, bold = true, value = "التكييف"))
+        head.addView(View(this), lp(0, 1, 1f))
+        powerChip = text(15f, th.text, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            isClickable = true
+            setOnClickListener { val f = num("fan")?.toInt() ?: 0; control { repo.setPower(!(f > 0 || on("acOn"))) } }
+        }
+        head.addView(powerChip)
+        cl.addView(head)
+
+        // temperature: + [value] −  (RTL: first child is on the right)
+        val tRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tRow.addView(roundButton("+") { control { repo.setTemp((shownC ?: 22f) + 1f) } }, lp(dp(52), dp(52)))
+        tempView = text(52f, th.warm, bold = true).apply { gravity = Gravity.CENTER }
+        tRow.addView(tempView, lp(0, WRAP_CONTENT, 1f))
+        tRow.addView(roundButton("−") { control { repo.setTemp((shownC ?: 22f) - 1f) } }, lp(dp(52), dp(52)))
+        cl.addView(tRow, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
+        tempBar = TempBarView(this).apply { knobBorder = th.card or 0xFF000000.toInt() }
+        cl.addView(tempBar, lp(MATCH_PARENT, dp(24)).apply { topMargin = dp(12) })
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        labels.addView(text(13f, th.muted, value = "بارد"))
+        labels.addView(View(this), lp(0, 1, 1f))
+        labels.addView(text(13f, th.muted, value = "سخن"))
+        cl.addView(labels, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) })
+
+        // fan
+        val fHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fHead.addView(text(14f, th.muted, value = "سرعة المروحة"))
+        fHead.addView(View(this), lp(0, 1, 1f))
+        fanLabel = text(14f, th.text, bold = true)
+        fHead.addView(fanLabel)
+        cl.addView(fHead, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
+        val fRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fRow.addView(roundButton("+") { control { repo.setFan((num("fan")?.toInt() ?: 0) + 1) } }, lp(dp(44), dp(44)))
+        fanBars = FanBarsView(this).apply { max = CarProps.FAN_MAX; onColor = th.accent; offColor = th.line }
+        fRow.addView(fanBars, lp(0, dp(40), 1f).apply { marginStart = dp(12); marginEnd = dp(12) })
+        fRow.addView(roundButton("−") { control { repo.setFan((num("fan")?.toInt() ?: 1) - 1) } }, lp(dp(44), dp(44)))
+        cl.addView(fRow, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+        col.addView(cl, lp(MATCH_PARENT, WRAP_CONTENT))
+
+        // A/C + recirculation
+        val toggles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        acTile = text(17f, th.text, bold = true, value = "❄  A/C").apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener { control { repo.setAc(!on("acOn")) } }
+        }
+        recircTile = text(17f, th.text, bold = true, value = "⟲  تدوير الهوا").apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener { control { repo.setRecirc(!on("recirc")) } }
+        }
+        toggles.addView(acTile, lp(0, dp(68), 1f))
+        toggles.addView(recircTile, lp(0, dp(68), 1f).apply { marginStart = dp(12) })
+        col.addView(toggles, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+
+        lastCmdView = text(13f, th.muted).apply {
+            background = glass(dpf(16f))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            maxLines = 2
+        }
+        col.addView(lastCmdView, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        return col
+    }
+
+    // ------------------------------------------------------------------ maintenance overlay
 
     private fun showPanel(which: View?) {
+        overlay.visibility = if (which == null) View.GONE else View.VISIBLE
         diagScroll.visibility = if (which === diagScroll) View.VISIBLE else View.GONE
         ctrlScroll.visibility = if (which === ctrlScroll) View.VISIBLE else View.GONE
-        dashboard.visibility = if (which == null) View.VISIBLE else View.INVISIBLE
         render()
     }
 
@@ -236,45 +693,70 @@ class MainActivity : Activity() {
         views.forEach { addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(8) }) }
     }
 
+    private fun buildOverlay(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xF20B0F14.toInt())
+            visibility = View.GONE
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(6))
+        }
+        statusView = TextView(this).apply {
+            setTextColor(0xFF4CD964.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+        head.addView(statusView, lp(0, WRAP_CONTENT, 1f))
+        head.addView(btn("Controls") { showPanel(ctrlScroll) })
+        head.addView(btn("Diagnostics") { showPanel(diagScroll) })
+        head.addView(btn("✕ رجوع") { showPanel(null) })
+        panel.addView(head, lp(MATCH_PARENT, WRAP_CONTENT))
+
+        val body = FrameLayout(this)
+        diagView = TextView(this).apply {
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextIsSelectable(true)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        diagScroll = ScrollView(this).apply { visibility = View.GONE; addView(diagView) }
+        body.addView(diagScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        ctrlScroll = ScrollView(this).apply { visibility = View.GONE; addView(buildControls()) }
+        body.addView(ctrlScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        panel.addView(body, lp(MATCH_PARENT, 0, 1f))
+        return panel
+    }
+
     private fun buildControls(): View {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-        enableBtn = btn("🔒 تفعيل التحكم") {
-            repo.writesEnabled = !repo.writesEnabled
-            render()
-        }
+        enableBtn = btn("🔒 تفعيل التحكم") { repo.writesEnabled = !repo.writesEnabled; render() }
         col.addView(enableBtn)
-        col.addView(TextView(this).apply {
-            text = "كل أمر بيتبعت وبعدين التطبيق يقرا القيمة يتأكد إنها اتغيّرت. الأبواب والشنطة مش هنا."
-            setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(0, dp(4), 0, dp(10))
-        })
-        fanNowView = TextView(this).apply { setTextColor(MUTED) }
-        tempNowView = TextView(this).apply { setTextColor(MUTED) }
-
+        fanNowView = TextView(this).apply { setTextColor(0xFFB0BECC.toInt()) }
+        tempNowView = TextView(this).apply { setTextColor(0xFFB0BECC.toInt()) }
         col.addView(row("التكييف", btn("تشغيل") { repo.setPower(true) }, btn("إيقاف") { repo.setPower(false) }))
         col.addView(row("الكمبروسر A/C", btn("ON") { repo.setAc(true) }, btn("OFF") { repo.setAc(false) }))
         col.addView(row("المروحة",
-            btn("−") { repo.setFan(((repo.value("fan") as? Number)?.toInt() ?: 1) - 1) },
-            btn("+") { repo.setFan(((repo.value("fan") as? Number)?.toInt() ?: 0) + 1) },
+            btn("−") { repo.setFan((num("fan")?.toInt() ?: 1) - 1) },
+            btn("+") { repo.setFan((num("fan")?.toInt() ?: 0) + 1) },
             fanNowView))
         col.addView(row("الحرارة",
-            btn("−") { repo.setTemp((repo.currentTempC() ?: 22f) - 1f) },
-            btn("+") { repo.setTemp((repo.currentTempC() ?: 22f) + 1f) },
+            btn("−") { repo.setTemp((shownC ?: 22f) - 1f) },
+            btn("+") { repo.setTemp((shownC ?: 22f) + 1f) },
             btn("22°") { repo.setTemp(22f) },
             tempNowView))
         col.addView(row("تدوير الهوا", btn("ON") { repo.setRecirc(true) }, btn("OFF") { repo.setRecirc(false) }))
-        val windows = listOf(
-            Triple(CarProps.AREA_WIN_FL, "قدّام شمال", "FL"), Triple(CarProps.AREA_WIN_FR, "قدّام يمين", "FR"),
-            Triple(CarProps.AREA_WIN_RL, "ورا شمال", "RL"), Triple(CarProps.AREA_WIN_RR, "ورا يمين", "RR"),
-        )
-        for ((area, name, _) in windows) {
-            col.addView(row("إزاز $name",
-                btn("افتح") { repo.setWindow(area, name, 100) },
-                btn("اقفل") { repo.setWindow(area, name, 0) }))
+        for ((area, name) in listOf(
+            CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
+            CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
+        )) {
+            col.addView(row("إزاز $name", btn("افتح") { repo.setWindow(area, name, 100) }, btn("اقفل") { repo.setWindow(area, name, 0) }))
         }
         col.addView(TextView(this).apply {
             text = "السجل"
@@ -290,164 +772,5 @@ class MainActivity : Activity() {
         }
         col.addView(logView)
         return col
-    }
-
-    private fun buildUi(): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(BG)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-        }
-
-        // Top bar: status + diagnostics toggle
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        statusView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(WARN)
-        }
-        top.addView(statusView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        roView = TextView(this).apply {
-            text = "READ-ONLY"
-            setTextColor(WARN)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(8), 0, dp(12), 0)
-        }
-        top.addView(roView)
-        val ctrlBtn = Button(this).apply { text = "Controls" }
-        top.addView(ctrlBtn)
-        val diagBtn = Button(this).apply { text = "Diagnostics" }
-        top.addView(diagBtn)
-        root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        // Body
-        val body = FrameLayout(this)
-        root.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-
-        val dash = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        dashboard = dash
-        body.addView(dash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-
-        val left = column()
-        addTile(left, "battery", "البطارية", "Battery")
-        addTile(left, "range", "المسافة المتبقية", "Range")
-        addTile(left, "outsideTemp", "الحرارة برّه", "Outside")
-        addTile(left, "doorLock", "قفل الأبواب", "Door lock")
-        addTile(left, "parked", "الركن", "Parking")
-        dash.addView(left, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-
-        dash.addView(buildCenter(), LinearLayout.LayoutParams(0, MATCH_PARENT, 1.3f))
-
-        val right = column()
-        addTile(right, "hvacPower", "التكييف", "HVAC power")
-        addTile(right, "acOn", "الكمبروسر", "A/C")
-        addTile(right, "tempSet", "الحرارة المضبوطة", "Set temp L | R")
-        addTile(right, "fan", "سرعة المروحة", "Fan")
-        addTile(right, "recirc", "تدوير الهوا", "Recirc")
-        addTile(right, "windowPos", "الإزاز", "Windows")
-        dash.addView(right, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-
-        // Diagnostics overlay
-        diagView = TextView(this).apply {
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextIsSelectable(true)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-        diagScroll = ScrollView(this).apply {
-            setBackgroundColor(0xF0101418.toInt())
-            visibility = View.GONE
-            addView(diagView)
-        }
-        body.addView(diagScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-
-        ctrlScroll = ScrollView(this).apply {
-            setBackgroundColor(0xF0101418.toInt())
-            visibility = View.GONE
-            addView(buildControls())
-        }
-        body.addView(ctrlScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-
-        diagBtn.setOnClickListener { showPanel(if (diagScroll.visibility == View.VISIBLE) null else diagScroll) }
-        ctrlBtn.setOnClickListener { showPanel(if (ctrlScroll.visibility == View.VISIBLE) null else ctrlScroll) }
-        return root
-    }
-
-    private fun buildCenter(): View {
-        val c = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        // Placeholder where the 3D avatar (Filament / SceneView) will go in a later phase.
-        val avatar = TextView(this).apply {
-            text = "🧍\nAvatar\n(phase 5)"
-            gravity = Gravity.CENTER
-            setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(CARD)
-                setStroke(dp(2), ACCENT)
-            }
-        }
-        c.addView(avatar, LinearLayout.LayoutParams(dp(260), dp(260)).apply { bottomMargin = dp(24) })
-
-        val mic = Button(this).apply {
-            text = "🎤"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
-            isEnabled = false     // voice comes in a later phase
-            alpha = 0.5f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(ACCENT)
-            }
-        }
-        c.addView(mic, LinearLayout.LayoutParams(dp(96), dp(96)))
-        return c
-    }
-
-    private fun column() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(6), dp(6), dp(6), dp(6))
-    }
-
-    private fun addTile(parent: LinearLayout, key: String, ar: String, en: String) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(CARD)
-            }
-        }
-        val label = TextView(this).apply {
-            text = "$ar · $en"
-            setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        }
-        val value = TextView(this).apply {
-            text = "–"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        box.addView(label)
-        box.addView(value)
-        parent.addView(box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { bottomMargin = dp(8) })
-        tiles[key] = Tile(box, value)
-    }
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    companion object {
-        private val BG = 0xFF0B0F14.toInt()
-        private val CARD = 0xFF18202A.toInt()
-        private val MUTED = 0xFF8FA1B3.toInt()
-        private val ACCENT = 0xFF2F80ED.toInt()
-        private val GOOD = 0xFF4CD964.toInt()
-        private val WARN = 0xFFFFB020.toInt()
     }
 }
