@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         statusView.text = (if (repo.connected) "● " else "○ ") + repo.status
         statusView.setTextColor(if (repo.connected) GOOD else WARN)
 
-        setTile("battery", fmtFloat(repo.value("battery"), "%.0f %%"))
+        setTile("battery", batteryText())
         setTile("range", fmtInt(repo.value("range"), "%d km"))
         setTile("outsideTemp", fmtFloat(repo.value("outsideTemp"), "%.1f °C"))
         setTile("hvacPower", onOff(repo.value("hvacPower")))
@@ -67,8 +67,10 @@ class MainActivity : Activity() {
         setTile("recirc", onOff(repo.value("recirc")))
 
         val temps = repo.get("tempSet")
-        val l = temps[CarProps.AREA_TEMP_LEFT]?.takeIf { it.error == null }?.value
-        val r = temps[CarProps.AREA_TEMP_RIGHT]?.takeIf { it.error == null }?.value
+        fun t(vararg areas: Int) = areas.asSequence()
+            .mapNotNull { temps[it]?.takeIf { r -> r.error == null }?.value }.firstOrNull()
+        val l = t(CarProps.AREA_TEMP_LEFT, CarProps.AREA_SEAT_ROW1_LEFT)
+        val r = t(CarProps.AREA_TEMP_RIGHT, CarProps.AREA_SEAT_ROW1_RIGHT)
         setTile("tempSet", "${fmtFloat(l, "%.1f")} | ${fmtFloat(r, "%.1f")} °C")
 
         val win = repo.get("windowPos")
@@ -95,6 +97,17 @@ class MainActivity : Activity() {
         )
 
         if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
+    }
+
+    /** EV_BATTERY_LEVEL returned 150000.0 on the car — not a %. Show % only if a capacity makes sense. */
+    private fun batteryText(): String {
+        val level = (repo.value("battery") as? Number)?.toFloat() ?: return "–"
+        val cap = (repo.value("batteryCapacity") as? Number)?.toFloat()
+        if (level in 0f..100f) return String.format(Locale.US, "%.0f %%", level)
+        if (cap != null && cap > 0f && level <= cap) {
+            return String.format(Locale.US, "%.0f %%\nraw %.0f / %.0f", level * 100f / cap, level, cap)
+        }
+        return String.format(Locale.US, "? (raw %.0f)", level)
     }
 
     private fun setTile(key: String, text: String) {

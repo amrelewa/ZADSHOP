@@ -15,9 +15,13 @@ object CarProps {
 
     // ---------------- Areas ----------------
     const val AREA_GLOBAL = 0
-    const val AREA_HVAC_ALL = 0x4B        // 75 — HVAC power / fan / AC / auto / recirc
-    const val AREA_TEMP_LEFT = 0x1F       // 31 — driver temp zone
-    const val AREA_TEMP_RIGHT = 0x2C      // 44 — passenger temp zone
+    // Verified on the car (config areas): 0x75 / 0x31 / 0x44 are HEX, not decimal.
+    const val AREA_HVAC_ALL = 0x75        // all seats — HVAC power / fan / AC / auto / recirc
+    const val AREA_TEMP_LEFT = 0x31       // driver zone (config area)
+    const val AREA_TEMP_RIGHT = 0x44      // passenger zone (config area)
+    // The car reports temp change events on the single-seat areas:
+    const val AREA_SEAT_ROW1_LEFT = 0x1
+    const val AREA_SEAT_ROW1_RIGHT = 0x4
 
     const val AREA_WIN_FL = 0x10
     const val AREA_WIN_FR = 0x40
@@ -26,7 +30,8 @@ object CarProps {
     val WINDOW_AREAS = intArrayOf(AREA_WIN_FL, AREA_WIN_FR, AREA_WIN_RL, AREA_WIN_RR)
 
     // ---------------- READ (live display) ----------------
-    const val EV_BATTERY_LEVEL = 0x11600309          // float %
+    const val EV_BATTERY_LEVEL = 0x11600309          // float — car returned 150000.0, so NOT a %; likely Wh
+    const val INFO_EV_BATTERY_CAPACITY = 0x11600106  // float Wh (standard) — to compute %
     const val RANGE_REMAINING = 0x11400308           // int km
     const val ENV_OUTSIDE_TEMPERATURE = 0x11600703   // float °C
     const val DOOR_LOCK_STATE = 0x214020BC           // int (vendor, global)
@@ -63,7 +68,8 @@ object CarProps {
      * config's areas and shows which one worked in the Diagnostics panel.
      */
     val READ_SPECS: List<PropSpec> = listOf(
-        PropSpec("battery", EV_BATTERY_LEVEL, intArrayOf(AREA_GLOBAL), "Battery %"),
+        PropSpec("battery", EV_BATTERY_LEVEL, intArrayOf(AREA_GLOBAL), "EV battery level (raw)"),
+        PropSpec("batteryCapacity", INFO_EV_BATTERY_CAPACITY, intArrayOf(AREA_GLOBAL), "EV battery capacity"),
         PropSpec("range", RANGE_REMAINING, intArrayOf(AREA_GLOBAL), "Range km"),
         PropSpec("outsideTemp", ENV_OUTSIDE_TEMPERATURE, intArrayOf(AREA_GLOBAL), "Outside temp"),
         PropSpec("doorLockState", DOOR_LOCK_STATE, intArrayOf(AREA_GLOBAL), "Door lock state"),
@@ -71,7 +77,7 @@ object CarProps {
         PropSpec("windowPos", WINDOW_POS, WINDOW_AREAS, "Window position"),
         PropSpec("hvacPower", HVAC_POWER_ON, intArrayOf(AREA_HVAC_ALL), "HVAC power"),
         PropSpec("acOn", HVAC_AC_ON, intArrayOf(AREA_HVAC_ALL), "A/C compressor"),
-        PropSpec("tempSet", ZONED_TEMP_SETPOINT, intArrayOf(AREA_TEMP_LEFT, AREA_TEMP_RIGHT), "Set temp"),
+        PropSpec("tempSet", ZONED_TEMP_SETPOINT, intArrayOf(AREA_TEMP_LEFT, AREA_TEMP_RIGHT, AREA_SEAT_ROW1_LEFT, AREA_SEAT_ROW1_RIGHT), "Set temp"),
         PropSpec("fan", ZONED_FAN_SPEED_SETPOINT, intArrayOf(AREA_HVAC_ALL), "Fan speed"),
         PropSpec("auto", HVAC_AUTO_ON, intArrayOf(AREA_HVAC_ALL), "HVAC auto"),
         PropSpec("recirc", HVAC_RECIRC_ON, intArrayOf(AREA_HVAC_ALL), "Recirculation"),

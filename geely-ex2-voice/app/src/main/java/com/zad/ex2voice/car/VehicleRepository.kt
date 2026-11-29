@@ -103,7 +103,7 @@ class VehicleRepository(context: Context) {
             for ((area, r) in get(spec.key)) {
                 sb.append("   area ").append(CarProps.hex(area)).append(" = ")
                 if (r.error == null) sb.append(CarBridge.format(r.value)).append("  [").append(r.source).append(']')
-                else sb.append("ERR ").append(r.error)
+                else sb.append("ERR ").append(r.error.take(110))
                 sb.append('\n')
             }
             if (d != null) {
@@ -167,6 +167,7 @@ class VehicleRepository(context: Context) {
             var recovered = false
             for (alt in alternatives) {
                 val r2 = safeGet(spec.id, alt)
+                if (!r2.ok) d.failedAreas[alt] = r2.error ?: "?"
                 if (r2.ok) {
                     d.workingAreas += alt
                     put(spec.key, Reading(spec.id, alt, r2.value, null, "poll", now()))
@@ -174,7 +175,10 @@ class VehicleRepository(context: Context) {
                     break
                 }
             }
-            if (!recovered) put(spec.key, Reading(spec.id, area, null, r.error, "poll", now()))
+            if (!recovered) {
+                val prev = synchronized(readings) { readings[spec.key]?.get(area) }
+                if (prev == null || prev.error != null) put(spec.key, Reading(spec.id, area, null, r.error, "poll", now()))
+            }
         }
     }
 
