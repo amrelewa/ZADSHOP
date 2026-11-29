@@ -377,15 +377,17 @@ class VehicleRepository(private val context: Context) {
         val prev = lastVoiceCtrl
         lastVoiceCtrl = v
         val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-        if (prev != null && prev != v) lastVoiceKey = "VOICE_CTRL $prev→$v ($source) @ $ts"
-        // Verified from logcat: press = 1, release = 3.
-        if (prev == null || prev == v || v != 1) return
+        lastVoiceKey = "VOICE_CTRL ${prev ?: "-"}→$v ($source) @ $ts"
+        // Verified from logcat: press = 1, release = 3. Press and release are ~70 ms apart, so the
+        // release event can be missed; therefore every press event (value 1) triggers — no edge
+        // detection. Polled values are only informative (they can be stale).
+        if (source != "event" || v != 1) return
         triggerVoice("VOICE_CTRL")
     }
 
     /** Start listening (debounced: the key property and Flyme's broadcast both arrive per press). */
     fun triggerVoice(source: String) {
-        if (now() - lastVoiceTrigger < 1500) return
+        if (now() - lastVoiceTrigger < 900) return
         lastVoiceTrigger = now()
         val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
         lastVoiceKey = "voice key via $source @ $ts"
