@@ -157,6 +157,30 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
         webChromeClient = WebChromeClient()
     }
 
+    /** Steering-wheel media keys → the page's own player buttons (fallback: the media element). */
+    fun mediaKey(action: String) {
+        val js = """
+            (function(a){
+              function clickSel(list){ for (var i=0;i<list.length;i++){ var e=document.querySelector(list[i]); if(e){ e.click(); return true; } } return false; }
+              var media=[].slice.call(document.querySelectorAll('video,audio'));
+              if(a==='playpause'){
+                if(clickSel(['[data-testid="control-button-playpause"]','.ytp-play-button','button[aria-label="Pause"]','button[aria-label="Play"]','.player-control-button.play-pause','[class*="play-pause"]'])) return 'clicked';
+                media.forEach(function(m){ m.paused ? m.play() : m.pause(); }); return 'media';
+              }
+              if(a==='next'){
+                if(clickSel(['[data-testid="control-button-skip-forward"]','.ytp-next-button','button[aria-label="Next"]','button[aria-label="Next video"]','button[aria-label="التالي"]','[class*="next-button"]','[class*="skip-forward"]'])) return 'clicked';
+                document.dispatchEvent(new KeyboardEvent('keydown',{key:'N',code:'KeyN',shiftKey:true,bubbles:true}));
+                media.forEach(function(m){ if(m.duration && isFinite(m.duration)) m.currentTime = m.duration - 0.2; }); return 'media';
+              }
+              if(a==='prev'){
+                if(clickSel(['[data-testid="control-button-skip-back"]','.ytp-prev-button','button[aria-label="Previous"]','button[aria-label="Previous video"]','button[aria-label="السابق"]','[class*="prev-button"]','[class*="skip-back"]'])) return 'clicked';
+                media.forEach(function(m){ m.currentTime = 0; }); return 'media';
+              }
+            })('$action');
+        """.trimIndent()
+        try { web?.evaluateJavascript(js, null) } catch (_: Throwable) {}
+    }
+
     fun load(url: String) {
         web?.loadUrl(url)
         urlBox.setText(url)

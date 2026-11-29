@@ -136,6 +136,8 @@ class MainActivity : Activity() {
         // Voice commands only start from the steering-wheel voice key (or the ⚙️ test item).
         weatherSvc = com.zad.ex2voice.car.WeatherService(this).apply { onUpdate = { render() }; start() }
         repo.onVoiceKey = { voice.listen() }
+        // Wheel ⏭ ⏮ ⏯ control the in-app browser's player while it is open.
+        repo.onMediaKey = { action -> browser?.mediaKey(action) }
         // Flyme's KeyServer broadcasts this when the steering-wheel voice button is released.
         voiceKeyReceiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: android.content.Intent) { repo.triggerVoice("ECARX broadcast") }

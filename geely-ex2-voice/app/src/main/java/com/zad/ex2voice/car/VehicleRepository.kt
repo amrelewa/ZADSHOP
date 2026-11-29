@@ -414,6 +414,28 @@ class VehicleRepository(private val context: Context) {
 
     // ----------------------------------------------------------------- io thread
 
+    private val mediaKeys = listOf(
+        CarProps.MCU_KEY_CODE_PLAY_NEXT to "next",
+        CarProps.MCU_KEY_CODE_PLAY_PREVIOUS to "prev",
+        CarProps.MCU_KEY_CODE_PLAY_PAUSE to "playpause",
+    )
+    private val lastMediaVal = HashMap<Int, Int>()
+    private val lastMediaTrigger = HashMap<Int, Long>()
+
+    /** Called on the main thread with "next" / "prev" / "playpause" when a wheel media key is pressed. */
+    @Volatile var onMediaKey: ((String) -> Unit)? = null
+
+    /** Same encoding as the voice key (press = 1): trigger on a new press, debounced. */
+    private fun handleMediaKey(id: Int, action: String, value: Any?) {
+        val v = (value as? Number)?.toInt() ?: return
+        val prev = lastMediaVal.put(id, v)
+        if (v != 1 || prev == 1) return
+        val t = now()
+        if (t - (lastMediaTrigger[id] ?: 0L) < 400) return
+        lastMediaTrigger[id] = t
+        main.post { onMediaKey?.invoke(action) }
+    }
+
     /** Reads the steering-wheel voice button 25×/s — a press lasts only ~70 ms. */
     private val keyThread = HandlerThread("voice-key").apply { start() }
     private val keyHandler = Handler(keyThread.looper)
@@ -422,6 +444,10 @@ class VehicleRepository(private val context: Context) {
             if (connected) {
                 val r = safeGet(CarProps.MCU_KEY_CODE_VOICE_CTRL, CarProps.AREA_GLOBAL)
                 if (r.ok) handleVoiceCtrl(r.value, "fast")
+                for ((id, action) in mediaKeys) {
+                    val m = safeGet(id, CarProps.AREA_GLOBAL)
+                    if (m.ok) handleMediaKey(id, action, m.value)
+                }
             }
             keyHandler.postDelayed(this, 40)
         }
