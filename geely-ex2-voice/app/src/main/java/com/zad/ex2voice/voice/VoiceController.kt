@@ -81,6 +81,7 @@ class VoiceController(context: Context) {
     private val preferredEngines = listOf("com.google.android.tts", "com.reecedunn.espeak", "com.svox.pico")
 
     private fun startTts(engine: String?) {
+        ttsStatus = "TTS: trying ${engine ?: "default engine"}…"
         val init = TextToSpeech.OnInitListener { status ->
             val t = tts ?: return@OnInitListener
             if (status != TextToSpeech.SUCCESS) {
@@ -92,6 +93,8 @@ class VoiceController(context: Context) {
                 if (next != null) {
                     try { t.shutdown() } catch (_: Throwable) {}
                     main.post { startTts(next) }
+                } else {
+                    ttsStatus = "TTS: no voice engine installed (install Speech Services by Google)"
                 }
                 return@OnInitListener
             }

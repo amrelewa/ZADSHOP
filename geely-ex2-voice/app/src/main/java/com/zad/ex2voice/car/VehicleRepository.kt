@@ -78,6 +78,8 @@ class VehicleRepository(private val context: Context) {
     }
 
     fun stop() {
+        keyHandler.removeCallbacksAndMessages(null)
+        keyThread.quitSafely()
         ioHandler.removeCallbacksAndMessages(null)
         ioHandler.post { bridge.disconnect() }
         io.quitSafely()
@@ -378,10 +380,11 @@ class VehicleRepository(private val context: Context) {
         lastVoiceCtrl = v
         val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
         lastVoiceKey = "VOICE_CTRL ${prev ?: "-"}→$v ($source) @ $ts"
-        // Verified from logcat: press = 1, release = 3. Press and release are ~70 ms apart, so the
-        // release event can be missed; therefore every press event (value 1) triggers — no edge
-        // detection. Polled values are only informative (they can be stale).
-        if (source != "event" || v != 1) return
+        // Verified from logcat: press = 1, release = 3 (idle reads 2). Change events don't reach us
+        // reliably, so a fast poller ("fast", 25×/s) also feeds this. Trigger on any 1 that isn't a
+        // repeat of the same press; the slow 3-second poll is ignored.
+        if (source == "poll" || v != 1) return
+        if (source == "fast" && prev == 1) return
         triggerVoice("VOICE_CTRL")
     }
 
@@ -411,7 +414,21 @@ class VehicleRepository(private val context: Context) {
 
     // ----------------------------------------------------------------- io thread
 
+    /** Reads the steering-wheel voice button 25×/s — a press lasts only ~70 ms. */
+    private val keyThread = HandlerThread("voice-key").apply { start() }
+    private val keyHandler = Handler(keyThread.looper)
+    private val keyPoll = object : Runnable {
+        override fun run() {
+            if (connected) {
+                val r = safeGet(CarProps.MCU_KEY_CODE_VOICE_CTRL, CarProps.AREA_GLOBAL)
+                if (r.ok) handleVoiceCtrl(r.value, "fast")
+            }
+            keyHandler.postDelayed(this, 40)
+        }
+    }
+
     private fun onConnected() {
+        keyHandler.post(keyPoll)
         voiceKeyStatus = try {
             bridge.registerVoiceKey { long ->
                 val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
