@@ -634,7 +634,7 @@ class MainActivity : Activity() {
 
         val mode = weatherOverride ?: if (isNight) WeatherView.Mode.NIGHT else WeatherView.Mode.SUN
         weather.mode = mode
-        val outside = num("outsideTemp")?.toFloat()
+        val outside = outsideTemp()
         val modeName = when (mode) {
             WeatherView.Mode.SUN -> "مشمس"; WeatherView.Mode.CLOUD -> "غيوم"
             WeatherView.Mode.RAIN -> "مطر"; WeatherView.Mode.NIGHT -> "ليل"
@@ -738,6 +738,14 @@ class MainActivity : Activity() {
         lastRaw = CarProps.tempCToRaw(c)
         repo.setTemp(c)
         render()
+    }
+
+    /** Prefer the A/C ambient sensor when it is valid and plausible; else the standard property. */
+    private fun outsideTemp(): Float? {
+        val invalid = repo.value("ambientInvalid").let { it == true || (it as? Number)?.toInt() == 1 }
+        val amb = num("ambient")?.toFloat()
+        if (!invalid && amb != null && amb > -40f && amb < 60f && amb != 0f) return amb
+        return num("outsideTemp")?.toFloat()
     }
 
     private var lastRaw: Float? = null

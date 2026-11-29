@@ -36,7 +36,10 @@ object CarProps {
     const val EV_BATTERY_LEVEL = 0x11600309          // float — car returned 150000.0, so NOT a %; likely Wh
     const val INFO_EV_BATTERY_CAPACITY = 0x11600106  // float Wh (standard) — to compute %
     const val RANGE_REMAINING = 0x11400308           // int km
-    const val ENV_OUTSIDE_TEMPERATURE = 0x11600703   // float °C
+    const val ENV_OUTSIDE_TEMPERATURE = 0x11600703   // float °C — stays 25 on this car (likely a default)
+    const val AC_AMBIENT_TEMP = 0x2140a377           // candidate real outside temp (A/C ambient sensor)
+    const val AC_AMBIENT_TEMP_INVALID = 0x2140a376   // validity flag for the above
+    const val HVAC_IN_OUT_TEMP = 0x2140101d          // candidate in-car / outside temp
     const val DOOR_LOCK_STATE = 0x214020BC           // always false on this car — ignored
     const val DOOR_LOCK = 0x264020AA                 // VERIFIED per door: 1 = locked, 0 = unlocked (areas 0x1,0x4,0x10,0x40)
     const val WINDOW_POS = 0x234020AB                // int 0..100 per window
@@ -106,7 +109,10 @@ object CarProps {
         PropSpec("battery", EV_BATTERY_LEVEL, intArrayOf(AREA_GLOBAL), "EV battery level (raw)"),
         PropSpec("batteryCapacity", INFO_EV_BATTERY_CAPACITY, intArrayOf(AREA_GLOBAL), "EV battery capacity"),
         PropSpec("range", RANGE_REMAINING, intArrayOf(AREA_GLOBAL), "Range km"),
-        PropSpec("outsideTemp", ENV_OUTSIDE_TEMPERATURE, intArrayOf(AREA_GLOBAL), "Outside temp"),
+        PropSpec("outsideTemp", ENV_OUTSIDE_TEMPERATURE, intArrayOf(AREA_GLOBAL), "Outside temp (standard)"),
+        PropSpec("ambient", AC_AMBIENT_TEMP, intArrayOf(AREA_GLOBAL), "? AC_AMBIENT_TEMP"),
+        PropSpec("ambientInvalid", AC_AMBIENT_TEMP_INVALID, intArrayOf(AREA_GLOBAL), "? AC_AMBIENT_TEMP_INVALID"),
+        PropSpec("inOutTemp", HVAC_IN_OUT_TEMP, intArrayOf(AREA_GLOBAL), "? HVAC_IN_OUT_TEMP"),
         PropSpec("doorLockState", DOOR_LOCK_STATE, intArrayOf(AREA_GLOBAL), "Door lock state"),
         PropSpec("doorLock", DOOR_LOCK, null, "Door lock (per door)"),
         PropSpec("windowPos", WINDOW_POS, WINDOW_AREAS, "Window position"),
