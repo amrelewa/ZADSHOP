@@ -10,8 +10,11 @@ package com.zad.ex2voice.car
  */
 object CarProps {
 
-    /** Phase 1: the app only reads. setProperty is not implemented at all yet. */
-    const val READ_ONLY = true
+    /**
+     * Phase 2: writes exist for climate + windows only, and only when the user taps
+     * "تفعيل التحكم" in the Controls panel (off again on every app start).
+     * Only IDs in [WRITE_IDS] can ever be written.
+     */
 
     // ---------------- Areas ----------------
     const val AREA_GLOBAL = 0
@@ -48,7 +51,8 @@ object CarProps {
     const val AP_TOTAL_MIL_REMAINING = 0x2140301b
     const val IPK_CHARGING_ENDURANCE_MILEAGE = 0x2140a6ae
     const val IPK_GRAPH_RANGE_OPTION = 0x2140a6a9
-    const val DRIVE_MILEAGE = 0x2740a679             // area 1 = 1316.1 (ODO?), area 2 = 71.3 (trip?)
+    const val DRIVE_MILEAGE = 0x2740a679             // VERIFIED: area 2 = current trip; area 1 = resettable subtotal (not ODO)
+    const val PERF_ODOMETER = 0x11600204             // standard Android odometer (km) — car shows 1384
 
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
@@ -103,7 +107,6 @@ object CarProps {
         PropSpec("acOn", HVAC_AC_ON, intArrayOf(AREA_HVAC_ALL), "A/C compressor"),
         PropSpec("tempSet", ZONED_TEMP_SETPOINT, intArrayOf(AREA_TEMP_LEFT, AREA_TEMP_RIGHT, AREA_SEAT_ROW1_LEFT, AREA_SEAT_ROW1_RIGHT), "Set temp"),
         PropSpec("fan", ZONED_FAN_SPEED_SETPOINT, intArrayOf(AREA_HVAC_ALL), "Fan speed"),
-        PropSpec("auto", HVAC_AUTO_ON, intArrayOf(AREA_HVAC_ALL), "HVAC auto"),
         PropSpec("recirc", HVAC_RECIRC_ON, intArrayOf(AREA_HVAC_ALL), "Recirculation"),
         PropSpec("socPct", ED_EV_BATTERY_PERCENTAGE, intArrayOf(AREA_GLOBAL), "? ED_EV_BATTERY_PERCENTAGE"),
         PropSpec("socBms", BMSH_TBOX_SOC_HOP2, intArrayOf(AREA_GLOBAL), "? BMSH_TBOX_SOC_HOP2"),
@@ -113,7 +116,8 @@ object CarProps {
         PropSpec("apTotalRemaining", AP_TOTAL_MIL_REMAINING, intArrayOf(AREA_GLOBAL), "? AP_TOTAL_MIL_REMAINING"),
         PropSpec("chgEndurance", IPK_CHARGING_ENDURANCE_MILEAGE, intArrayOf(AREA_GLOBAL), "? IPK_CHARGING_ENDURANCE_MILEAGE"),
         PropSpec("rangeOption", IPK_GRAPH_RANGE_OPTION, intArrayOf(AREA_GLOBAL), "? IPK_GRAPH_RANGE_OPTION (std/dyn?)"),
-        PropSpec("driveMileage", DRIVE_MILEAGE, intArrayOf(1, 2), "? DRIVE_MILEAGE"),
+        PropSpec("driveMileage", DRIVE_MILEAGE, intArrayOf(1, 2), "DRIVE_MILEAGE (1=subtotal, 2=trip)"),
+        PropSpec("odo", PERF_ODOMETER, intArrayOf(AREA_GLOBAL), "? PERF_ODOMETER"),
         PropSpec("brakePedal", BRAKE_PEDAL, intArrayOf(AREA_GLOBAL), "Brake pedal"),
         PropSpec("speed", PERF_VEHICLE_SPEED, intArrayOf(AREA_GLOBAL), "Vehicle speed (m/s)"),
         PropSpec("gear", GEAR_SELECTION, intArrayOf(AREA_GLOBAL), "Gear"),
@@ -122,6 +126,13 @@ object CarProps {
     /** Whitelist. CarBridge throws if asked for anything else. */
     val ALLOWED_IDS: Set<Int> = READ_SPECS.map { it.id }.toSet() + setOf(
         WINDOW_MOVE, LOCK_TRUNK, TBOX_AC_POWER_REQ, TBOX_AC_TEMP_REQ, TBOX_ALL_DOOR_LOCK,
+    )
+
+    /** The only properties the app may ever write (phase 2: climate + windows). */
+    val WRITE_IDS: Set<Int> = setOf(
+        HVAC_AC_ON, HVAC_RECIRC_ON, HVAC_POWER_ON, TBOX_AC_POWER_REQ,
+        ZONED_FAN_SPEED_SETPOINT, ZONED_TEMP_SETPOINT,
+        WINDOW_MOVE, WINDOW_POS,
     )
 
     /** Value type is encoded in bits 16..23 of a VHAL property ID. */

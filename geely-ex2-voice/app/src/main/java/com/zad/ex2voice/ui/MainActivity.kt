@@ -67,12 +67,13 @@ class MainActivity : Activity() {
 
     private fun render() {
         statusView.text = (if (repo.connected) "● " else "○ ") + repo.status +
-            (if (lastKey.isNotEmpty()) "   |   $lastKey" else "")
+            (if (lastKey.isNotEmpty()) "   |   $lastKey" else "") +
+            (if (repo.lastVoiceKey.isNotEmpty()) "   |   ${repo.lastVoiceKey}" else "")
         statusView.setTextColor(if (repo.connected) GOOD else WARN)
 
         setTile("battery", batteryText())
         val miles = repo.get("driveMileage")
-        val odo = miles[1]?.takeIf { it.error == null }?.value
+        val odo = repo.value("odo")
         val trip = miles[2]?.takeIf { it.error == null }?.value
         setTile("range", fmtInt(repo.value("range"), "%d km (std)") +
             "\nODO ${fmtFloat(odo, "%.0f")} · trip ${fmtFloat(trip, "%.1f")}")
@@ -85,7 +86,6 @@ class MainActivity : Activity() {
             else if (fanNow > 0 || acNow) "ON" else "OFF")
         setTile("acOn", onOff(repo.value("acOn")))
         setTile("fan", fmtInt(repo.value("fan"), "%d / ${CarProps.FAN_MAX}"))
-        setTile("auto", onOff(repo.value("auto")))
         setTile("recirc", onOff(repo.value("recirc")))
 
         val temps = repo.get("tempSet")
@@ -125,6 +125,14 @@ class MainActivity : Activity() {
         )
 
         if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
+        roView.text = if (repo.writesEnabled) "CONTROL ON" else "READ-ONLY"
+        roView.setTextColor(if (repo.writesEnabled) GOOD else WARN)
+        if (ctrlScroll.visibility == View.VISIBLE) {
+            logView.text = repo.writeLog().ifEmpty { "(لسه مفيش أوامر)" }
+            enableBtn.text = if (repo.writesEnabled) "✅ التحكم مفعّل — دوس للإيقاف" else "🔒 تفعيل التحكم"
+            fanNowView.text = "المروحة: ${repo.value("fan") ?: "–"}"
+            tempNowView.text = "الحرارة: ${repo.currentTempC()?.let { String.format(Locale.US, "%.1f°", it) } ?: "–"}"
+        }
     }
 
     /** EV_BATTERY_LEVEL returned 150000.0 on the car — not a %. Show % only if a capacity makes sense. */
@@ -195,6 +203,95 @@ class MainActivity : Activity() {
 
     private class Tile(val root: LinearLayout, val value: TextView)
 
+    private lateinit var roView: TextView
+    private lateinit var ctrlScroll: ScrollView
+    private lateinit var logView: TextView
+    private lateinit var enableBtn: Button
+    private lateinit var fanNowView: TextView
+    private lateinit var tempNowView: TextView
+
+    private fun showPanel(which: View?) {
+        diagScroll.visibility = if (which === diagScroll) View.VISIBLE else View.GONE
+        ctrlScroll.visibility = if (which === ctrlScroll) View.VISIBLE else View.GONE
+        dashboard.visibility = if (which == null) View.VISIBLE else View.INVISIBLE
+        render()
+    }
+
+    private fun btn(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setOnClickListener { onClick() }
+    }
+
+    private fun row(title: String, vararg views: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(4), 0, dp(4))
+        addView(TextView(this@MainActivity).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        }, LinearLayout.LayoutParams(dp(170), WRAP_CONTENT))
+        views.forEach { addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(8) }) }
+    }
+
+    private fun buildControls(): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        enableBtn = btn("🔒 تفعيل التحكم") {
+            repo.writesEnabled = !repo.writesEnabled
+            render()
+        }
+        col.addView(enableBtn)
+        col.addView(TextView(this).apply {
+            text = "كل أمر بيتبعت وبعدين التطبيق يقرا القيمة يتأكد إنها اتغيّرت. الأبواب والشنطة مش هنا."
+            setTextColor(MUTED)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dp(4), 0, dp(10))
+        })
+        fanNowView = TextView(this).apply { setTextColor(MUTED) }
+        tempNowView = TextView(this).apply { setTextColor(MUTED) }
+
+        col.addView(row("التكييف", btn("تشغيل") { repo.setPower(true) }, btn("إيقاف") { repo.setPower(false) }))
+        col.addView(row("الكمبروسر A/C", btn("ON") { repo.setAc(true) }, btn("OFF") { repo.setAc(false) }))
+        col.addView(row("المروحة",
+            btn("−") { repo.setFan(((repo.value("fan") as? Number)?.toInt() ?: 1) - 1) },
+            btn("+") { repo.setFan(((repo.value("fan") as? Number)?.toInt() ?: 0) + 1) },
+            fanNowView))
+        col.addView(row("الحرارة",
+            btn("−") { repo.setTemp((repo.currentTempC() ?: 22f) - 1f) },
+            btn("+") { repo.setTemp((repo.currentTempC() ?: 22f) + 1f) },
+            btn("22°") { repo.setTemp(22f) },
+            tempNowView))
+        col.addView(row("تدوير الهوا", btn("ON") { repo.setRecirc(true) }, btn("OFF") { repo.setRecirc(false) }))
+        val windows = listOf(
+            Triple(CarProps.AREA_WIN_FL, "قدّام شمال", "FL"), Triple(CarProps.AREA_WIN_FR, "قدّام يمين", "FR"),
+            Triple(CarProps.AREA_WIN_RL, "ورا شمال", "RL"), Triple(CarProps.AREA_WIN_RR, "ورا يمين", "RR"),
+        )
+        for ((area, name, _) in windows) {
+            col.addView(row("إزاز $name",
+                btn("افتح") { repo.setWindow(area, name, 100) },
+                btn("اقفل") { repo.setWindow(area, name, 0) }))
+        }
+        col.addView(TextView(this).apply {
+            text = "السجل"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setPadding(0, dp(14), 0, dp(4))
+        })
+        logView = TextView(this).apply {
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextIsSelectable(true)
+        }
+        col.addView(logView)
+        return col
+    }
+
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -212,13 +309,15 @@ class MainActivity : Activity() {
             setTextColor(WARN)
         }
         top.addView(statusView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        val ro = TextView(this).apply {
+        roView = TextView(this).apply {
             text = "READ-ONLY"
             setTextColor(WARN)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(dp(8), 0, dp(12), 0)
         }
-        top.addView(ro)
+        top.addView(roView)
+        val ctrlBtn = Button(this).apply { text = "Controls" }
+        top.addView(ctrlBtn)
         val diagBtn = Button(this).apply { text = "Diagnostics" }
         top.addView(diagBtn)
         root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -246,7 +345,6 @@ class MainActivity : Activity() {
         addTile(right, "acOn", "الكمبروسر", "A/C")
         addTile(right, "tempSet", "الحرارة المضبوطة", "Set temp L | R")
         addTile(right, "fan", "سرعة المروحة", "Fan")
-        addTile(right, "auto", "أوتوماتيك", "Auto")
         addTile(right, "recirc", "تدوير الهوا", "Recirc")
         addTile(right, "windowPos", "الإزاز", "Windows")
         dash.addView(right, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
@@ -266,12 +364,15 @@ class MainActivity : Activity() {
         }
         body.addView(diagScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-        diagBtn.setOnClickListener {
-            val show = diagScroll.visibility != View.VISIBLE
-            diagScroll.visibility = if (show) View.VISIBLE else View.GONE
-            dashboard.visibility = if (show) View.INVISIBLE else View.VISIBLE
-            render()
+        ctrlScroll = ScrollView(this).apply {
+            setBackgroundColor(0xF0101418.toInt())
+            visibility = View.GONE
+            addView(buildControls())
         }
+        body.addView(ctrlScroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        diagBtn.setOnClickListener { showPanel(if (diagScroll.visibility == View.VISIBLE) null else diagScroll) }
+        ctrlBtn.setOnClickListener { showPanel(if (ctrlScroll.visibility == View.VISIBLE) null else ctrlScroll) }
         return root
     }
 

@@ -57,6 +57,14 @@ class VehicleRepository(context: Context) {
     @Volatile var connected = false
         private set
 
+    /** Status of the steering-wheel voice key registration, and the last press. */
+    @Volatile var voiceKeyStatus: String = "-"
+        private set
+    @Volatile var lastVoiceKey: String = ""
+        private set
+    /** Called on the main thread when the steering-wheel voice key is pressed. */
+    @Volatile var onVoiceKey: ((Boolean) -> Unit)? = null
+
     fun addListener(l: Listener) { listeners += l }
     fun removeListener(l: Listener) { listeners -= l }
 
@@ -86,7 +94,8 @@ class VehicleRepository(context: Context) {
     fun diagnostics(): String {
         val sb = StringBuilder()
         sb.append("status: ").append(status).append('\n')
-        sb.append("read-only: ").append(CarProps.READ_ONLY).append("\n\n")
+        sb.append("writes enabled: ").append(writesEnabled).append('\n')
+        sb.append(voiceKeyStatus).append("  ").append(lastVoiceKey).append("\n\n")
         for (spec in CarProps.READ_SPECS) {
             val d = synchronized(diags) { diags[spec.key] }
             sb.append(spec.key).append("  ").append(CarProps.hex(spec.id)).append("  ").append(spec.label).append('\n')
@@ -116,9 +125,148 @@ class VehicleRepository(context: Context) {
         return sb.toString()
     }
 
+    // ------------------------------------------------------------ writes (phase 2)
+
+    /** Off on every start; the user turns it on in the Controls panel. */
+    @Volatile var writesEnabled = false
+
+    private val log = java.util.ArrayDeque<String>()
+
+    fun writeLog(): String = synchronized(log) { log.joinToString("\n") }
+
+    private fun logLine(s: String) {
+        val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        synchronized(log) {
+            log.addFirst("$ts  $s")
+            while (log.size > 60) log.removeLast()
+        }
+        Log.i(CarBridge.TAG, "WRITE $s")
+        notifyMain()
+    }
+
+    class Attempt(val desc: String, val propId: Int, val area: Int, val value: Any)
+
+    /**
+     * Tries each attempt in order: set → re-read [verifyId]/[verifyArea] until [ok] or timeout.
+     * Stops at the first attempt that the car actually applied. Everything is logged.
+     */
+    private fun command(
+        label: String, attempts: List<Attempt>, verifyId: Int, verifyArea: Int,
+        timeoutMs: Long = 5000, ok: (Any?) -> Boolean,
+    ) {
+        if (!writesEnabled) { logLine("✋ $label: التحكم مش مفعّل"); return }
+        ioHandler.post {
+            logLine("→ $label")
+            for (a in attempts) {
+                val r = try { bridge.set(a.propId, a.area, a.value) } catch (t: Throwable) {
+                    CarBridge.ReadResult(null, CarBridge.describe(t))
+                }
+                if (!r.ok) { logLine("   ✗ ${a.desc}: ${r.error?.take(100)}"); continue }
+                val deadline = now() + timeoutMs
+                var last: Any? = null
+                var success = false
+                while (now() < deadline) {
+                    try { Thread.sleep(400) } catch (_: InterruptedException) { break }
+                    val g = safeGet(verifyId, verifyArea)
+                    if (g.ok) { last = g.value; if (ok(g.value)) { success = true; break } }
+                }
+                if (success) {
+                    logLine("   ✓ ${a.desc}  (= ${CarBridge.format(last)})")
+                    pollAll()
+                    return@post
+                }
+                logLine("   … ${a.desc}: اتبعت والقيمة ما اتغيّرتش (${CarBridge.format(last)})")
+            }
+            logLine("   ✗ $label: ولا طريقة نفعت")
+            pollAll()
+        }
+    }
+
+    private fun isOn(v: Any?) = v == true || (v as? Number)?.toInt() == 1
+
+    fun setAc(on: Boolean) = command(
+        if (on) "تشغيل الكمبروسر A/C" else "إيقاف الكمبروسر A/C",
+        listOf(
+            Attempt("HVAC_AC_ON bool", CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL, on),
+            Attempt("HVAC_AC_ON int", CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
+        ),
+        CarProps.HVAC_AC_ON, CarProps.AREA_HVAC_ALL,
+    ) { isOn(it) == on }
+
+    fun setRecirc(on: Boolean) = command(
+        if (on) "تشغيل تدوير الهوا" else "إيقاف تدوير الهوا",
+        listOf(
+            Attempt("HVAC_RECIRC_ON bool", CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL, on),
+            Attempt("HVAC_RECIRC_ON int", CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
+        ),
+        CarProps.HVAC_RECIRC_ON, CarProps.AREA_HVAC_ALL,
+    ) { isOn(it) == on }
+
+    /** Verified via fan speed (HVAC_POWER_ON never changes when read). Falls back to TBOX request. */
+    fun setPower(on: Boolean) = command(
+        if (on) "تشغيل التكييف" else "إيقاف التكييف",
+        listOf(
+            Attempt("HVAC_POWER_ON int", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
+            Attempt("HVAC_POWER_ON bool", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, on),
+            Attempt("TBOX_AC_POWER_REQ", CarProps.TBOX_AC_POWER_REQ, CarProps.AREA_GLOBAL, if (on) 1 else 0),
+        ),
+        CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, 6000,
+    ) { val f = (it as? Number)?.toInt() ?: 0; if (on) f > 0 else f == 0 }
+
+    fun setFan(n: Int) {
+        val v = n.coerceIn(CarProps.FAN_MIN, CarProps.FAN_MAX)
+        command(
+            "المروحة → $v",
+            listOf(Attempt("FAN int", CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, v)),
+            CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL,
+        ) { (it as? Number)?.toInt() == v }
+    }
+
+    /** Car stores a step index (°C = 17 + raw/2). Tries °C first, then the raw index; area 0x1 then 0x31. */
+    fun setTemp(c: Float) {
+        val t = (Math.round(c * 2f) / 2f).coerceIn(CarProps.TEMP_C_MIN, CarProps.TEMP_C_MAX)
+        val raw = CarProps.tempCToRaw(t)
+        val id = CarProps.ZONED_TEMP_SETPOINT
+        command(
+            "الحرارة → $t°",
+            listOf(
+                Attempt("TEMP °C @0x1", id, CarProps.AREA_SEAT_ROW1_LEFT, t),
+                Attempt("TEMP °C @0x31", id, CarProps.AREA_TEMP_LEFT, t),
+                Attempt("TEMP raw @0x1", id, CarProps.AREA_SEAT_ROW1_LEFT, raw),
+                Attempt("TEMP raw @0x31", id, CarProps.AREA_TEMP_LEFT, raw),
+            ),
+            id, CarProps.AREA_SEAT_ROW1_LEFT, 6000,
+        ) { v -> (v as? Number)?.toFloat()?.let { kotlin.math.abs(it - raw) < 0.01f } == true }
+    }
+
+    /** Current set temp in °C from the polled step index, or null. */
+    fun currentTempC(): Float? {
+        val r = get("tempSet")[CarProps.AREA_SEAT_ROW1_LEFT]?.takeIf { it.error == null && it.source == "poll" }
+        val raw = (r?.value as? Number)?.toFloat() ?: return null
+        return if (raw in 0f..30f) CarProps.tempRawToC(raw) else null
+    }
+
+    /** 0 = closed, 100 = fully open (verified for WINDOW_POS). */
+    fun setWindow(area: Int, name: String, pos: Int) = command(
+        "إزاز $name → $pos",
+        listOf(
+            Attempt("WINDOW_MOVE", CarProps.WINDOW_MOVE, area, pos),
+            Attempt("WINDOW_POS", CarProps.WINDOW_POS, area, pos),
+        ),
+        CarProps.WINDOW_POS, area, 10000,
+    ) { v -> (v as? Number)?.toInt()?.let { kotlin.math.abs(it - pos) <= 5 } == true }
+
     // ----------------------------------------------------------------- io thread
 
     private fun onConnected() {
+        voiceKeyStatus = try {
+            bridge.registerVoiceKey { long ->
+                val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+                lastVoiceKey = "VOICE KEY ${if (long) "long" else "short"} @ $ts"
+                main.post { onVoiceKey?.invoke(long) }
+                notifyMain()
+            }
+        } catch (t: Throwable) { "voice key: ${CarBridge.describe(t)}" }
         configs = bridge.configs()
         for (spec in CarProps.READ_SPECS) {
             diag(spec.key).config = configs[spec.id]

@@ -88,7 +88,63 @@ class CarBridge(private val context: Context) {
         }
     }
 
+    // ------------------------------------------------- steering-wheel voice key
+
+    private var projMgr: Any? = null
+    private var projListener: Any? = null
+
+    /**
+     * Asks CarProjectionManager to deliver the steering-wheel voice button to us
+     * (short + long press). Android 9 spells the method "regsiterProjectionListener".
+     */
+    fun registerVoiceKey(onPress: (longPress: Boolean) -> Unit): String {
+        val c = car ?: return "not connected"
+        return try {
+            val carClass = c.javaClass
+            val svc = runCatching { Class.forName("android.car.Car", true, cl).getField("PROJECTION_SERVICE").get(null) as String }
+                .getOrDefault("projection")
+            val pm = carClass.getMethod("getCarManager", String::class.java).invoke(c, svc)
+                ?: return "projection manager = null"
+            val pmClass = pm.javaClass
+            val iface = Class.forName("android.car.CarProjectionManager\$CarProjectionListener", true, cl)
+            val filter = runCatching {
+                (pmClass.getField("PROJECTION_VOICE_SEARCH").getInt(null)) or
+                    (pmClass.getField("PROJECTION_LONG_PRESS_VOICE_SEARCH").getInt(null))
+            }.getOrDefault(0x3)
+            lateinit var self: Any
+            val handler = InvocationHandler { _, method, args ->
+                when (method.name) {
+                    "onVoiceAssistantRequest" -> { onPress(args?.getOrNull(0) == true); null }
+                    "hashCode" -> System.identityHashCode(self)
+                    "equals" -> self === args?.getOrNull(0)
+                    "toString" -> "EX2VoiceKeyListener"
+                    else -> null
+                }
+            }
+            self = Proxy.newProxyInstance(cl, arrayOf(iface), handler)
+            val reg = pmClass.methods.firstOrNull {
+                (it.name == "regsiterProjectionListener" || it.name == "registerProjectionListener") && it.parameterTypes.size == 2
+            } ?: return "no register method"
+            reg.invoke(pm, self, filter)
+            projMgr = pm
+            projListener = self
+            "voice key: ${reg.name} OK (filter=$filter)"
+        } catch (t: Throwable) {
+            "voice key: ${describe(t)}"
+        }
+    }
+
     fun disconnect() {
+        try {
+            val pm = projMgr
+            if (pm != null) {
+                pm.javaClass.methods.firstOrNull {
+                    (it.name == "unregsiterProjectionListener" || it.name == "unregisterProjectionListener") && it.parameterTypes.isEmpty()
+                }?.invoke(pm)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "unregister projection: ${describe(t)}")
+        }
         unregisterAll()
         try {
             car?.let { it.javaClass.getMethod("disconnect").invoke(it) }
@@ -137,6 +193,36 @@ class CarBridge(private val context: Context) {
         }
 
         return ReadResult(null, errors.joinToString(" | ").ifEmpty { "no getter found" })
+    }
+
+    // ------------------------------------------------------------------ writes
+
+    /** Writes one value. Only [CarProps.WRITE_IDS]. value must be Boolean, Int or Float. */
+    fun set(propId: Int, areaId: Int, value: Any): ReadResult {
+        require(propId in CarProps.WRITE_IDS) { "Property ${CarProps.hex(propId)} is not writable" }
+        val m = manager ?: return ReadResult(null, "not connected")
+        val mc = m.javaClass
+        val ip = Int::class.javaPrimitiveType!!
+        val (typed, prim, boxed) = when (value) {
+            is Boolean -> Triple("setBooleanProperty", Boolean::class.javaPrimitiveType!!, java.lang.Boolean::class.java)
+            is Int -> Triple("setIntProperty", ip, java.lang.Integer::class.java)
+            is Float -> Triple("setFloatProperty", Float::class.javaPrimitiveType!!, java.lang.Float::class.java)
+            else -> return ReadResult(null, "unsupported type ${value.javaClass.simpleName}")
+        }
+        val errors = mutableListOf<String>()
+        findMethod(mc, typed, ip, ip, prim)?.let { meth ->
+            try {
+                meth.invoke(m, propId, areaId, value)
+                return ReadResult(value, null)
+            } catch (t: Throwable) { errors += "$typed: ${describe(t)}" }
+        }
+        findMethod(mc, "setProperty", Class::class.java, ip, ip, Any::class.java)?.let { meth ->
+            try {
+                meth.invoke(m, boxed, propId, areaId, value)
+                return ReadResult(value, null)
+            } catch (t: Throwable) { errors += "setProperty: ${describe(t)}" }
+        }
+        return ReadResult(null, errors.joinToString(" | ").ifEmpty { "no setter found" })
     }
 
     /** Reads property configs (metadata only — no values) for our whitelisted IDs. */
