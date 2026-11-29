@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 28
-        versionName = "2.8-weather"
+        versionCode = 29
+        versionName = "2.9-calm"
     }
 
     signingConfigs {

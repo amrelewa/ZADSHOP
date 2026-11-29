@@ -278,6 +278,7 @@ class AvatarView(context: Context) : View(context) {
  */
 class WindowSliderView(context: Context, private val label: String) : View(context) {
 
+    /** Car-reported position; the drawing glides toward it instead of jumping. */
     var position: Int = 0
         set(v) { if (!dragging) { field = v.coerceIn(0, 100); invalidate() } }
     var onSet: ((Int) -> Unit)? = null
@@ -293,6 +294,11 @@ class WindowSliderView(context: Context, private val label: String) : View(conte
 
     private var dragging = false
     private var dragPos = 0
+    /** What is drawn: eases toward the target every frame (calm motion). */
+    private var shown = -1f
+    private var downY = 0f
+    private var downPos = 0
+    private var moved = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = context.resources.displayMetrics.density
 
@@ -312,7 +318,12 @@ class WindowSliderView(context: Context, private val label: String) : View(conte
         val pad = 6f * density
         val top = 36f * density
         val l = pad; val r = width - pad; val t = top; val b = height - 40f * density
-        val pos = if (dragging) dragPos else position
+        val target = (if (dragging) dragPos else position).toFloat()
+        if (shown < 0f) shown = target
+        // ease ~12% of the remaining distance per frame
+        shown += (target - shown) * 0.12f
+        if (kotlin.math.abs(target - shown) < 0.3f) shown = target else postInvalidateOnAnimation()
+        val pos = Math.round(shown)
         val path = shape(l, t, r, b)
 
         // glass rises from the bottom; open part (top) stays empty
@@ -351,18 +362,31 @@ class WindowSliderView(context: Context, private val label: String) : View(conte
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         val t = 36f * density
         val b = height - 40f * density
-        fun posAt(y: Float) = (((y - t) / (b - t)) * 100f).toInt().coerceIn(0, 100)
+        // Relative, damped drag: the glass follows the finger at 60 % speed from where it was
+        // (no jump to the touch point), in 5 % steps; a tap without moving does nothing.
+        val slop = 10f * density
         when (e.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
-                dragging = true; dragPos = posAt(e.y); invalidate(); return true
+                dragging = true; moved = false
+                downY = e.y; downPos = position; dragPos = position
+                invalidate(); return true
             }
-            android.view.MotionEvent.ACTION_MOVE -> { dragPos = posAt(e.y); invalidate(); return true }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val dy = e.y - downY
+                if (!moved && kotlin.math.abs(dy) < slop) return true
+                moved = true
+                val raw = downPos + (dy / (b - t)) * 100f * 0.6f
+                dragPos = ((Math.round(raw / 5f) * 5)).coerceIn(0, 100)
+                invalidate(); return true
+            }
             android.view.MotionEvent.ACTION_UP -> {
                 dragging = false
-                val v = ((dragPos + 2) / 5) * 5       // snap to 5 %
-                position = v
-                onSet?.invoke(v)
+                if (moved && dragPos != position) {
+                    position = dragPos
+                    onSet?.invoke(dragPos)
+                }
+                invalidate()
                 return true
             }
             android.view.MotionEvent.ACTION_CANCEL -> { dragging = false; invalidate(); return true }
