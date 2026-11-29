@@ -25,6 +25,7 @@ class VoiceController(context: Context) {
         fun onHeard(text: String)
         fun onError(message: String)
         fun onSpeaking(active: Boolean)
+        fun onLevel(level: Float) {}
     }
 
     private val ctx = context.applicationContext
@@ -102,6 +103,7 @@ class VoiceController(context: Context) {
                 override fun onPartial(text: String) = l.onPartial(text)
                 override fun onHeard(text: String) = l.onHeard(text)
                 override fun onError(message: String) = l.onError(message)
+                override fun onLevel(level: Float) = l.onLevel(level)
             })
             return
         }

@@ -229,6 +229,18 @@ class MainActivity : Activity() {
         }
         override fun onError(message: String) { say(message) }
         override fun onSpeaking(active: Boolean) { avatar.talking = active }
+        override fun onLevel(level: Float) {
+            // Live mic level so we can see the microphone actually hears something.
+            val bars = "▁▂▃▄▅▆▇█"
+            val n = (level * 8).toInt().coerceIn(0, 8)
+            val meter = if (n == 0) "·" else bars.substring(0, n)
+            if (bubbleOverride?.startsWith("«") != true) {
+                // light update (called ~10×/s): no avatar animation / re-render of everything
+                bubbleOverride = "سامعك… اتكلم  $meter"
+                bubbleUntil = System.currentTimeMillis() + 8000
+                bubble.text = bubbleOverride
+            }
+        }
     }
 
     private fun handleIntent(intent: IntentParser.Intent) {
@@ -862,6 +874,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 6, 5, "حالة الصوت")
         m.menu.add(0, 7, 6, "حالة الأفاتار / إعادة تجربة الـ3D")
         if (!voice.recognitionAvailable && !voice.vosk.hasModel) m.menu.add(0, 8, 7, "تنزيل موديل الصوت (حوالي 300 ميجا)")
+        if (voice.vosk.hasModel) m.menu.add(0, 9, 8, "مصدر المايك: ${voice.vosk.sourceName} (دوس للتغيير)")
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showPanel(ctrlScroll)
@@ -871,6 +884,7 @@ class MainActivity : Activity() {
                 7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
                 6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
                 8 -> downloadVoiceModel()
+                9 -> say("مصدر المايك بقى ${voice.vosk.nextSource()}. جرّب «اختبار الصوت» وشوف الشرطات بتتحرك مع صوتك.", 7000, speak = false)
                 4 -> {
                     val order = listOf(null, WeatherView.Mode.SUN, WeatherView.Mode.CLOUD, WeatherView.Mode.RAIN, WeatherView.Mode.NIGHT)
                     weatherOverride = order[(order.indexOf(weatherOverride) + 1) % order.size]
