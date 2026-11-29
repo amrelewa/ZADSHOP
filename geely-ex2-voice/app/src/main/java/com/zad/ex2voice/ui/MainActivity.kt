@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         setTile("hvacPower", if (repo.value("fan") == null && repo.value("acOn") == null) "–"
             else if (fanNow > 0 || acNow) "ON" else "OFF")
         setTile("acOn", onOff(repo.value("acOn")))
-        setTile("fan", fmtInt(repo.value("fan"), "%d / 7"))
+        setTile("fan", fmtInt(repo.value("fan"), "%d / ${CarProps.FAN_MAX}"))
         setTile("auto", onOff(repo.value("auto")))
         setTile("recirc", onOff(repo.value("recirc")))
 
@@ -89,7 +89,7 @@ class MainActivity : Activity() {
             .mapNotNull { temps[it]?.takeIf { r -> r.error == null }?.value }.firstOrNull()
         val l = t(CarProps.AREA_TEMP_LEFT, CarProps.AREA_SEAT_ROW1_LEFT)
         val r = t(CarProps.AREA_TEMP_RIGHT, CarProps.AREA_SEAT_ROW1_RIGHT)
-        setTile("tempSet", "${fmtFloat(l, "%.1f")} | ${fmtFloat(r, "%.1f")} °C")
+        setTile("tempSet", "${tempText(l)}   (raw ${fmtFloat(l, "%.1f")} | ${fmtFloat(r, "%.1f")})")
 
         val win = repo.get("windowPos")
         fun w(a: Int) = win[a]?.takeIf { it.error == null }?.value?.toString() ?: "–"
@@ -109,9 +109,12 @@ class MainActivity : Activity() {
         }
         setTile("doorLock", doorText)
 
+        val speedMs = (repo.value("speed") as? Number)?.toFloat()
+        val speedText = speedMs?.let { String.format(Locale.US, "%.0f km/h", it * 3.6f) } ?: "–"
         setTile(
             "parked",
-            "brake: ${repo.value("parkingBrake") ?: "–"}\ngear: ${repo.value("gear") ?: "–"}"
+            "${gearName(repo.value("gear"))} · $speedText\nbrake pedal: ${repo.value("brakePedal") ?: "–"}" +
+                (if (isParked()) "\nPARKED ✓" else "")
         )
 
         if (diagScroll.visibility == View.VISIBLE) diagView.text = repo.diagnostics()
@@ -127,6 +130,31 @@ class MainActivity : Activity() {
             return String.format(Locale.US, "%.0f %%\nraw %.0f / %.0f", level * 100f / cap, level, cap)
         }
         return String.format(Locale.US, "? (raw %.0f)", level)
+    }
+
+    private fun gearName(v: Any?): String = when ((v as? Number)?.toInt()) {
+        null -> "gear –"
+        CarProps.GEAR_NEUTRAL -> "N"
+        CarProps.GEAR_REVERSE -> "R"
+        CarProps.GEAR_PARK -> "P (4)"
+        CarProps.GEAR_DRIVE -> "D"
+        else -> "gear $v"
+    }
+
+    /** Parked = gear P AND speed ~0. Used later to gate trunk / unlock. */
+    private fun isParked(): Boolean {
+        val gear = (repo.value("gear") as? Number)?.toInt() ?: return false
+        val speed = (repo.value("speed") as? Number)?.toFloat() ?: return false
+        return gear == CarProps.GEAR_PARK && kotlin.math.abs(speed) < 0.3f
+    }
+
+    private fun tempText(v: Any?): String {
+        val t = (v as? Number)?.toFloat() ?: return "–"
+        return when {
+            t <= CarProps.TEMP_RAW_LO -> "LO"
+            t >= CarProps.TEMP_RAW_HI -> "HI"
+            else -> String.format(Locale.US, "%.1f °C", t)
+        }
     }
 
     private fun setTile(key: String, text: String) {

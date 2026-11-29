@@ -47,8 +47,13 @@ object CarProps {
     const val HVAC_RECIRC_ON = 0x21401026
 
     // ---------------- Parked gating (read) ----------------
-    const val PARKING_BRAKE_ON = 0x2140800C
-    const val GEAR_SELECTION = 0x2140800F
+    const val BRAKE_PEDAL = 0x2140800C               // verified: 1 while the brake pedal is pressed (NOT parking brake)
+    const val PERF_VEHICLE_SPEED = 0x11600207        // standard Android, float m/s — used for the parked gate
+    const val GEAR_SELECTION = 0x2140800F            // verified: N=1, P=4?, D=8 (B also reported 4 — confirm)
+    const val GEAR_NEUTRAL = 1
+    const val GEAR_REVERSE = 2
+    const val GEAR_PARK = 4
+    const val GEAR_DRIVE = 8
 
     // ---------------- WRITE later (not used in phase 1) ----------------
     const val WINDOW_MOVE = 0x13400BC1
@@ -60,7 +65,11 @@ object CarProps {
     const val TEMP_MIN = 16f
     const val TEMP_MAX = 32f
     const val FAN_MIN = 1
-    const val FAN_MAX = 7
+    const val FAN_MAX = 8      // verified on car: reaches 8 (config says 7)
+    // Temp setpoint: verified 0 at full blue, 30 at full red. Treated as LO / HI until the
+    // in-between steps are confirmed.
+    const val TEMP_RAW_LO = 0f
+    const val TEMP_RAW_HI = 30f
 
     /**
      * What phase 1 reads. `areas = null` means "use the areas the car reports in the
@@ -81,7 +90,8 @@ object CarProps {
         PropSpec("fan", ZONED_FAN_SPEED_SETPOINT, intArrayOf(AREA_HVAC_ALL), "Fan speed"),
         PropSpec("auto", HVAC_AUTO_ON, intArrayOf(AREA_HVAC_ALL), "HVAC auto"),
         PropSpec("recirc", HVAC_RECIRC_ON, intArrayOf(AREA_HVAC_ALL), "Recirculation"),
-        PropSpec("parkingBrake", PARKING_BRAKE_ON, intArrayOf(AREA_GLOBAL), "Parking brake"),
+        PropSpec("brakePedal", BRAKE_PEDAL, intArrayOf(AREA_GLOBAL), "Brake pedal"),
+        PropSpec("speed", PERF_VEHICLE_SPEED, intArrayOf(AREA_GLOBAL), "Vehicle speed (m/s)"),
         PropSpec("gear", GEAR_SELECTION, intArrayOf(AREA_GLOBAL), "Gear"),
     )
 
