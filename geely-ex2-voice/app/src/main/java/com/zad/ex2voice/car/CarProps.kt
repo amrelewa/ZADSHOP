@@ -78,10 +78,13 @@ object CarProps {
     const val TEMP_MAX = 32f
     const val FAN_MIN = 1
     const val FAN_MAX = 8      // verified on car: reaches 8 (config says 7)
-    // Temp setpoint: verified 0 at full blue, 30 at full red. Treated as LO / HI until the
-    // in-between steps are confirmed.
-    const val TEMP_RAW_LO = 0f
-    const val TEMP_RAW_HI = 30f
+    // Temp setpoint, VERIFIED on car: the stored value is a step index, °C = 17 + raw / 2
+    // (0 → 17°, 2 → 18°, 4 → 19°, 6 → 20°, … 30 → 32°). Right after a change the car briefly
+    // reports the °C value itself (18, 19, 20…) — so only a stable polled value is shown.
+    const val TEMP_C_MIN = 17f
+    const val TEMP_C_MAX = 32f
+    fun tempRawToC(raw: Float): Float = TEMP_C_MIN + raw / 2f
+    fun tempCToRaw(c: Float): Float = (c - TEMP_C_MIN) * 2f
 
     /**
      * What phase 1 reads. `areas = null` means "use the areas the car reports in the

@@ -89,11 +89,12 @@ class MainActivity : Activity() {
         setTile("recirc", onOff(repo.value("recirc")))
 
         val temps = repo.get("tempSet")
+        // Polled values only (events carry a transient °C value right after a change).
         fun t(vararg areas: Int) = areas.asSequence()
-            .mapNotNull { temps[it]?.takeIf { r -> r.error == null }?.value }.firstOrNull()
+            .mapNotNull { temps[it]?.takeIf { r -> r.error == null && r.source == "poll" }?.value }.firstOrNull()
         val l = t(CarProps.AREA_TEMP_LEFT, CarProps.AREA_SEAT_ROW1_LEFT)
         val r = t(CarProps.AREA_TEMP_RIGHT, CarProps.AREA_SEAT_ROW1_RIGHT)
-        setTile("tempSet", "${tempText(l)}   (raw ${fmtFloat(l, "%.1f")} | ${fmtFloat(r, "%.1f")})")
+        setTile("tempSet", "${stableTemp(l)}   (raw ${fmtFloat(l, "%.0f")})")
 
         val win = repo.get("windowPos")
         fun w(a: Int) = win[a]?.takeIf { it.error == null }?.value?.toString() ?: "–"
@@ -158,13 +159,18 @@ class MainActivity : Activity() {
         return gear == CarProps.GEAR_PARK && kotlin.math.abs(speed) < 0.3f
     }
 
-    private fun tempText(v: Any?): String {
-        val t = (v as? Number)?.toFloat() ?: return "–"
-        return when {
-            t <= CarProps.TEMP_RAW_LO -> "LO"
-            t >= CarProps.TEMP_RAW_HI -> "HI"
-            else -> String.format(Locale.US, "%.1f °C", t)
+    private var lastRaw: Float? = null
+    private var shownTemp: String = "–"
+
+    /** Shows the temp only once the same raw value is seen twice in a row. */
+    private fun stableTemp(v: Any?): String {
+        val raw = (v as? Number)?.toFloat() ?: return shownTemp
+        if (raw == lastRaw && raw in 0f..30f) {
+            val c = CarProps.tempRawToC(raw)
+            shownTemp = if (c % 1f == 0f) String.format(Locale.US, "%.0f°", c) else String.format(Locale.US, "%.1f°", c)
         }
+        lastRaw = raw
+        return shownTemp
     }
 
     private fun setTile(key: String, text: String) {
