@@ -71,7 +71,11 @@ class MainActivity : Activity() {
         statusView.setTextColor(if (repo.connected) GOOD else WARN)
 
         setTile("battery", batteryText())
-        setTile("range", fmtInt(repo.value("range"), "%d km (std)"))
+        val miles = repo.get("driveMileage")
+        val odo = miles[1]?.takeIf { it.error == null }?.value
+        val trip = miles[2]?.takeIf { it.error == null }?.value
+        setTile("range", fmtInt(repo.value("range"), "%d km (std)") +
+            "\nODO ${fmtFloat(odo, "%.0f")} · trip ${fmtFloat(trip, "%.1f")}")
         setTile("outsideTemp", fmtFloat(repo.value("outsideTemp"), "%.1f °C"))
         // HVAC_POWER_ON (0x2140102E) reads 0 whether the A/C is on or off on this car,
         // so derive "on" from fan speed > 0 or compressor on.
@@ -99,13 +103,15 @@ class MainActivity : Activity() {
                 "RL ${w(CarProps.AREA_WIN_RL)}  RR ${w(CarProps.AREA_WIN_RR)}"
         )
 
-        val lockState = repo.value("doorLockState")
-        val perDoor = repo.get("doorLock").values.filter { it.error == null }
-        val doorText = buildString {
-            append("state: ").append(lockState ?: "–")
-            if (perDoor.isNotEmpty()) {
-                append("\n").append(perDoor.joinToString(" ") { "${CarProps.hex(it.areaId)}=${it.value}" })
-            }
+        // Verified: per door 1 = locked, 0 = unlocked.
+        val doorNames = mapOf(0x1 to "قدّام شمال", 0x4 to "قدّام يمين", 0x10 to "ورا شمال", 0x40 to "ورا يمين")
+        val perDoor = repo.get("doorLock").values.filter { it.error == null && it.value is Number }
+        val doorText = when {
+            perDoor.isEmpty() -> "–"
+            perDoor.all { (it.value as Number).toInt() == 1 } -> "مقفولة 🔒"
+            perDoor.none { (it.value as Number).toInt() == 1 } -> "مفتوحة 🔓"
+            else -> "مفتوح: " + perDoor.filter { (it.value as Number).toInt() != 1 }
+                .joinToString("، ") { doorNames[it.areaId] ?: CarProps.hex(it.areaId) }
         }
         setTile("doorLock", doorText)
 

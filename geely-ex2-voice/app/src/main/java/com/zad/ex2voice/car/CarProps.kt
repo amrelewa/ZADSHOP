@@ -34,13 +34,13 @@ object CarProps {
     const val INFO_EV_BATTERY_CAPACITY = 0x11600106  // float Wh (standard) — to compute %
     const val RANGE_REMAINING = 0x11400308           // int km
     const val ENV_OUTSIDE_TEMPERATURE = 0x11600703   // float °C
-    const val DOOR_LOCK_STATE = 0x214020BC           // int (vendor, global)
-    const val DOOR_LOCK = 0x264020AA                 // int, door areas (read now, write later — parked only)
+    const val DOOR_LOCK_STATE = 0x214020BC           // always false on this car — ignored
+    const val DOOR_LOCK = 0x264020AA                 // VERIFIED per door: 1 = locked, 0 = unlocked (areas 0x1,0x4,0x10,0x40)
     const val WINDOW_POS = 0x234020AB                // int 0..100 per window
 
     // ---------------- Battery % / range CANDIDATES (names from the car's own property dump) ----------------
     // Read-only. Names checked: none contain MCU / OTA / FOTA / CLEAR / ATE_ / ANTITHEFT / FACTORY_RESET.
-    const val ED_EV_BATTERY_PERCENTAGE = 0x2140a6ed
+    const val ED_EV_BATTERY_PERCENTAGE = 0x2140a6ed  // VERIFIED: battery % (81 = car screen 81%)
     const val BMSH_TBOX_SOC_HOP2 = 0x2140a83b
     const val VCU_BATTERY_ELECTRIC_DTE = 0x2140a86e
     const val EV_REMAINING = 0x21408022
@@ -48,7 +48,7 @@ object CarProps {
     const val AP_TOTAL_MIL_REMAINING = 0x2140301b
     const val IPK_CHARGING_ENDURANCE_MILEAGE = 0x2140a6ae
     const val IPK_GRAPH_RANGE_OPTION = 0x2140a6a9
-    const val DRIVE_MILEAGE = 0x2740a679             // areas 1, 2
+    const val DRIVE_MILEAGE = 0x2740a679             // area 1 = 1316.1 (ODO?), area 2 = 71.3 (trip?)
 
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
