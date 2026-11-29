@@ -44,9 +44,19 @@ class VoiceController(context: Context) {
         val t = ttsInstance ?: return
         val langs = if (Lang.en) listOf(Locale.US, Locale.UK, Locale.ENGLISH)
             else listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar"))
-        val chosen = langs.firstOrNull { t.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }
-        if (chosen != null) { t.language = chosen; ttsReady = true; ttsStatus = "TTS: ${t.defaultEngine} $chosen" }
-        else { ttsReady = false; ttsStatus = "TTS: no ${if (Lang.en) "English" else "Arabic"} voice" }
+        val results = langs.map { it to t.isLanguageAvailable(it) }
+        val chosen = results.firstOrNull { it.second >= TextToSpeech.LANG_AVAILABLE }?.first
+        val engineName = try { t.defaultEngine } catch (_: Throwable) { "?" }
+        if (chosen != null) {
+            t.language = chosen
+            ttsReady = true
+            ttsStatus = "TTS: $engineName $chosen ✓"
+        } else {
+            ttsReady = false
+            val missing = results.any { it.second == TextToSpeech.LANG_MISSING_DATA }
+            ttsStatus = "TTS: $engineName — ${if (Lang.en) "English" else "Arabic"} voice " +
+                (if (missing) "needs download (open the engine's settings)" else "not supported")
+        }
     }
     private var tts: TextToSpeech? = null
     @Volatile var ttsReady = false
@@ -65,32 +75,46 @@ class VoiceController(context: Context) {
     val recognitionAvailable: Boolean
         get() = try { SpeechRecognizer.isRecognitionAvailable(ctx) } catch (t: Throwable) { false }
 
-    fun start() {
-        tts = TextToSpeech(ctx) { status ->
-            if (status != TextToSpeech.SUCCESS) { ttsStatus = "TTS: engine failed ($status)"; return@TextToSpeech }
-            val t = tts ?: return@TextToSpeech
-            val langs = if (Lang.en) listOf(Locale.US, Locale.UK, Locale.ENGLISH)
-                else listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar"))
-            val chosen = langs.firstOrNull {
-                val r = t.isLanguageAvailable(it)
-                r >= TextToSpeech.LANG_AVAILABLE
+    fun start() = startTts(null)
+
+    /** Engine package names to try after the default one fails. */
+    private val preferredEngines = listOf("com.google.android.tts", "com.reecedunn.espeak", "com.svox.pico")
+
+    private fun startTts(engine: String?) {
+        val init = TextToSpeech.OnInitListener { status ->
+            val t = tts ?: return@OnInitListener
+            if (status != TextToSpeech.SUCCESS) {
+                // Default engine missing/broken: try known engines by package name, then any installed one.
+                val installed = try { t.engines.map { it.name } } catch (_: Throwable) { emptyList() }
+                val tried = triedEngines.also { it += (engine ?: "default") }
+                val next = (preferredEngines + installed).firstOrNull { it !in tried }
+                ttsStatus = "TTS: ${engine ?: "default"} failed ($status) · installed=${installed.ifEmpty { listOf("none") }}"
+                if (next != null) {
+                    try { t.shutdown() } catch (_: Throwable) {}
+                    main.post { startTts(next) }
+                }
+                return@OnInitListener
             }
+            // Play through the media stream: some head units mute the default TTS usage.
+            try {
+                t.setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build())
+            } catch (_: Throwable) {}
             ttsInstance = t
-            if (chosen != null) {
-                t.language = chosen
-                ttsReady = true
-                ttsStatus = "TTS: ${t.defaultEngine} $chosen"
-            } else {
-                ttsStatus = "TTS: no Arabic voice in ${t.defaultEngine}"
-            }
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) { main.post { listener?.onSpeaking(true) } }
                 override fun onDone(id: String?) { main.post { listener?.onSpeaking(false) } }
                 @Deprecated("Deprecated in Java")
                 override fun onError(id: String?) { main.post { listener?.onSpeaking(false) } }
             })
+            applyLanguage()
         }
+        tts = if (engine == null) TextToSpeech(ctx, init) else TextToSpeech(ctx, init, engine)
     }
+
+    private val triedEngines = mutableSetOf<String>()
 
     fun stop() {
         voskAr.stop(); voskEn.stop()

@@ -876,6 +876,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 2, 1, Lang.t("Diagnostics"))
         m.menu.add(0, 3, 2, Lang.t(if (repo.writesEnabled) "إيقاف التحكم" else "تفعيل التحكم"))
         m.menu.add(0, 10, 9, if (Lang.en) "اللغة: العربية" else "Language: English")
+        m.menu.add(0, 11, 10, tr("تنزيل صوت للمحرك (إعدادات النطق)", "Voice engine settings / download voice"))
         m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
         m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
         m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))
@@ -891,6 +892,16 @@ class MainActivity : Activity() {
                 7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
                 6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
                 8 -> downloadVoiceModel()
+                11 -> {
+                    val intents = listOf(
+                        android.content.Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+                        android.content.Intent("com.android.settings.TTS_SETTINGS"),
+                    )
+                    val ok = intents.any { i ->
+                        try { startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Throwable) { false }
+                    }
+                    if (!ok) say(tr("مش لاقي إعدادات محرك الصوت على الشاشة.", "Couldn't open the voice engine settings."), 5000, speak = false)
+                }
                 10 -> {
                     Lang.set(this, !Lang.en)
                     voice.applyLanguage()
