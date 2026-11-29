@@ -161,7 +161,7 @@ class VehicleRepository(private val context: Context) {
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val verifier = java.util.concurrent.Executors.newCachedThreadPool()
     /** Remembers which method worked per command, so next time it is sent first. */
-    private val cmdPrefs = context.applicationContext.getSharedPreferences("ex2cmd", Context.MODE_PRIVATE)
+    private val cmdPrefs = context.applicationContext.getSharedPreferences("ex2cmd2", Context.MODE_PRIVATE)  // v2: earlier memory had a wrong entry
 
     /** Optimistic values shown right away; polls can't overwrite them for a short hold. */
     private val holds = java.util.concurrent.ConcurrentHashMap<String, Pair<Any, Long>>()
@@ -260,15 +260,18 @@ class VehicleRepository(private val context: Context) {
     fun setPower(on: Boolean) {
         val f = (value("fan") as? Number)?.toInt() ?: 0
         if (f > 0) lastFanOn = f
+        if (on == (f > 0)) { logLine("• التكييف ${if (on) "شغّال" else "مقفول"} بالفعل"); return }
+        // The fan is what the car actually responds to (HVAC_POWER_ON never changes), so try it first.
+        // Descriptions must stay constant: they are the key for "remember what worked".
         command(
             if (on) "power_on" else "power_off", if (on) "تشغيل التكييف" else "إيقاف التكييف",
             listOf(
+                Attempt("FAN", CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, if (on) lastFanOn else 0),
                 Attempt("HVAC_POWER_ON int", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, if (on) 1 else 0),
-                Attempt("HVAC_POWER_ON bool", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, on),
                 Attempt("TBOX_AC_POWER_REQ", CarProps.TBOX_AC_POWER_REQ, CarProps.AREA_GLOBAL, if (on) 1 else 0),
-                Attempt(if (on) "FAN → $lastFanOn" else "FAN → 0", CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, if (on) lastFanOn else 0),
+                Attempt("HVAC_POWER_ON bool", CarProps.HVAC_POWER_ON, CarProps.AREA_HVAC_ALL, on),
             ),
-            CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, 2500,
+            CarProps.ZONED_FAN_SPEED_SETPOINT, CarProps.AREA_HVAC_ALL, 1500,
             expect = if (on) lastFanOn else 0,
         ) { val v = (it as? Number)?.toInt() ?: 0; if (on) v > 0 else v == 0 }
     }
@@ -343,14 +346,23 @@ class VehicleRepository(private val context: Context) {
     }
 
     /** 0 = closed, 100 = fully open (verified for WINDOW_POS). */
-    fun setWindow(area: Int, name: String, pos: Int) = command(
-        "window", "إزاز $name → $pos",
-        listOf(
-            Attempt("WINDOW_MOVE", CarProps.WINDOW_MOVE, area, pos),
-            Attempt("WINDOW_POS", CarProps.WINDOW_POS, area, pos),
-        ),
-        CarProps.WINDOW_POS, area, 10000,
-    ) { v -> (v as? Number)?.toInt()?.let { kotlin.math.abs(it - pos) <= 5 } == true }
+    fun setWindow(area: Int, name: String, pos: Int) {
+        val start = (get("windowPos")[area]?.value as? Number)?.toInt()
+        // Success as soon as the window is seen moving toward the target (or is already there),
+        // so a wrong method is abandoned within ~1.5 s instead of waiting for full travel.
+        command(
+            "window", "إزاز $name → $pos٪",
+            listOf(
+                Attempt("WINDOW_POS", CarProps.WINDOW_POS, area, pos),
+                Attempt("WINDOW_MOVE", CarProps.WINDOW_MOVE, area, pos),
+            ),
+            CarProps.WINDOW_POS, area, 1500,
+        ) { v ->
+            val now = (v as? Number)?.toInt() ?: return@command false
+            kotlin.math.abs(now - pos) <= 3 ||
+                (start != null && kotlin.math.abs(pos - now) + 2 <= kotlin.math.abs(pos - start))
+        }
+    }
 
     private var lastVoiceCtrl: Int? = null
     private var lastVoiceTrigger = 0L

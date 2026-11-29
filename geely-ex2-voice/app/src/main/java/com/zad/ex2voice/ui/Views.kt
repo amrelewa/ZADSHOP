@@ -271,3 +271,99 @@ class AvatarView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 }
+
+/**
+ * One car window you can drag: up = close, down = open. Shows the glass level and "%".
+ * [position] is 0 (closed) … 100 (fully open). [onSet] fires on release with the new %.
+ */
+class WindowSliderView(context: Context, private val label: String) : View(context) {
+
+    var position: Int = 0
+        set(v) { if (!dragging) { field = v.coerceIn(0, 100); invalidate() } }
+    var onSet: ((Int) -> Unit)? = null
+    var frameColor: Int = 0x55FFFFFF
+    var glassColor: Int = 0xFF3FB8FF.toInt()
+    var textColor: Int = Color.WHITE
+    var mutedColor: Int = 0xFFB0BECC.toInt()
+    /** Mirror the slanted edge for right-side windows. */
+    var slantRight = false
+
+    private var dragging = false
+    private var dragPos = 0
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val density = context.resources.displayMetrics.density
+
+    private fun shape(l: Float, t: Float, r: Float, b: Float): Path {
+        val slant = (r - l) * 0.28f
+        return Path().apply {
+            if (slantRight) {
+                moveTo(l, t); lineTo(r - slant, t); lineTo(r, t + slant * 0.9f); lineTo(r, b); lineTo(l, b)
+            } else {
+                moveTo(l + slant, t); lineTo(r, t); lineTo(r, b); lineTo(l, b); lineTo(l, t + slant * 0.9f)
+            }
+            close()
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        val pad = 6f * density
+        val top = 36f * density
+        val l = pad; val r = width - pad; val t = top; val b = height - 40f * density
+        val pos = if (dragging) dragPos else position
+        val path = shape(l, t, r, b)
+
+        // glass rises from the bottom; open part (top) stays empty
+        c.save()
+        c.clipPath(path)
+        val glassTop = t + (b - t) * pos / 100f
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, glassTop, 0f, b,
+            (glassColor and 0x00FFFFFF) or 0x99000000.toInt(), (glassColor and 0x00FFFFFF) or 0x44000000, Shader.TileMode.CLAMP)
+        c.drawRect(l, glassTop, r, b, p)
+        p.shader = null
+        // glass top edge
+        p.color = glassColor
+        c.drawRect(l, glassTop, r, glassTop + 3f * density, p)
+        c.restore()
+
+        // frame
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2.5f * density
+        p.color = if (dragging) glassColor else frameColor
+        c.drawPath(path, p)
+        p.style = Paint.Style.FILL
+
+        // texts
+        p.textAlign = Paint.Align.CENTER
+        p.color = mutedColor
+        p.textSize = 21f * density
+        c.drawText(label, width / 2f, 24f * density, p)
+        p.color = textColor
+        p.textSize = 28f * density
+        p.isFakeBoldText = true
+        c.drawText(if (pos <= 2) "مقفول" else "$pos٪", width / 2f, height - 8f * density, p)
+        p.isFakeBoldText = false
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val t = 36f * density
+        val b = height - 40f * density
+        fun posAt(y: Float) = (((y - t) / (b - t)) * 100f).toInt().coerceIn(0, 100)
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                dragging = true; dragPos = posAt(e.y); invalidate(); return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> { dragPos = posAt(e.y); invalidate(); return true }
+            android.view.MotionEvent.ACTION_UP -> {
+                dragging = false
+                val v = ((dragPos + 2) / 5) * 5       // snap to 5 %
+                position = v
+                onSet?.invoke(v)
+                return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> { dragging = false; invalidate(); return true }
+        }
+        return super.onTouchEvent(e)
+    }
+}

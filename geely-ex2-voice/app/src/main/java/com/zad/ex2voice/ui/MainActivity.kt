@@ -87,7 +87,7 @@ class MainActivity : Activity() {
     private lateinit var outsideView: TextView
     private lateinit var doorsView: TextView
     private lateinit var windowsStatus: TextView
-    private val windowBars = HashMap<Int, Pair<View, View>>()
+    private val windowSliders = HashMap<Int, WindowSliderView>()
 
     private lateinit var powerChip: TextView
     private lateinit var tempView: TextView
@@ -280,8 +280,9 @@ class MainActivity : Activity() {
                 say(if (intent.open) "حاضر، بفتح الإزاز." else "حاضر، بقفل الإزاز.")
             }
             is IntentParser.Intent.Doors -> {
-                if (!repo.isParked()) say("مش هينفع دلوقتي — اركن الأول وحط على P.")
-                else { repo.setDoorsLocked(intent.lock); say(if (intent.lock) "حاضر، قفلت العربية." else "حاضر، فتحت العربية.") }
+                val locked = repo.get("doorLock").values.filter { it.error == null && it.value is Number }
+                    .let { l -> l.isNotEmpty() && l.all { (it.value as Number).toInt() == 1 } }
+                say("العربية بتقفل وتفتح الأبواب لوحدها. دلوقتي الأبواب ${if (locked) "مقفولة" else "مفتوحة"}.")
             }
             IntentParser.Intent.Trunk -> {
                 if (!repo.isParked()) say("مش هينفع أفتح الشنطة والعربية مش راكنة.")
@@ -616,12 +617,10 @@ class MainActivity : Activity() {
         // windows (0 closed … 100 open)
         val win = repo.get("windowPos")
         var anyOpen = false
-        for ((area, bars) in windowBars) {
+        for ((area, slider) in windowSliders) {
             val v = (win[area]?.takeIf { it.error == null }?.value as? Number)?.toInt()?.coerceIn(0, 100) ?: 0
             if (v > 2) anyOpen = true
-            (bars.first.layoutParams as LinearLayout.LayoutParams).weight = v.toFloat().coerceAtLeast(0.01f)
-            (bars.second.layoutParams as LinearLayout.LayoutParams).weight = (100 - v).toFloat().coerceAtLeast(0.01f)
-            bars.first.requestLayout()
+            slider.position = v
         }
         windowsStatus.text = if (anyOpen) "فيه إزاز مفتوح" else "كله مقفول"
         windowsStatus.setTextColor(if (anyOpen) th.warm else th.good)
@@ -916,51 +915,45 @@ class MainActivity : Activity() {
         outsideView = text(32f, th.text, bold = true)
         out.addView(outsideView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(8) })
         row.addView(out, lp(0, WRAP_CONTENT, 1f))
-        val doors = card().apply { isClickable = true; setOnClickListener { doorsDialog() } }
+        val doors = card()   // status only — the car locks/unlocks the doors by itself
         doors.addView(text(14f, th.muted, value = "الأبواب"))
         doorsView = text(22f, th.text, bold = true)
         doors.addView(doorsView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         row.addView(doors, lp(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
         col.addView(row, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
 
-        // windows
-        val wcard = card().apply { isClickable = true; setOnClickListener { windowsDialog() } }
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // windows: 4 draggable windows (up = close, down = open), sent on release
+        val wcard = card()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(text(17f, th.text, bold = true, value = "الإزاز"))
-        head.addView(View(this), lp(0, 1, 1f))
-        windowsStatus = text(14f, th.good)
+        windowsStatus = text(14f, th.good).apply { setPadding(dp(10), 0, dp(10), 0) }
         head.addView(windowsStatus)
+        head.addView(View(this), lp(0, 1, 1f))
+        head.addView(text(14f, th.text, value = "الكل ▾").apply {
+            background = pill(th.inner, th.line, dpf(14f))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            isClickable = true
+            setOnClickListener { windowsDialog() }
+        })
         wcard.addView(head)
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val sliders = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val names = listOf(
-            CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
-            CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
+            Triple(CarProps.AREA_WIN_FL, "السواق", "قدّام شمال"), Triple(CarProps.AREA_WIN_FR, "الراكب", "قدّام يمين"),
+            Triple(CarProps.AREA_WIN_RL, "ورا ش", "ورا شمال"), Triple(CarProps.AREA_WIN_RR, "ورا ي", "ورا يمين"),
         )
-        for (pair in names.chunked(2)) {
-            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEachIndexed { i, (area, name) ->
-                val cell = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    background = pill(th.inner, Color.TRANSPARENT, dpf(14f))
-                    setPadding(dp(12), dp(10), dp(12), dp(12))
-                }
-                cell.addView(text(13f, th.muted, value = name))
-                val track = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutDirection = View.LAYOUT_DIRECTION_LTR
-                    background = pill(th.line, Color.TRANSPARENT, dpf(4f))
-                }
-                val fill = View(this).apply { background = pill(th.accent, Color.TRANSPARENT, dpf(4f)) }
-                val rest = View(this)
-                track.addView(fill, lp(0, MATCH_PARENT, 0.01f))
-                track.addView(rest, lp(0, MATCH_PARENT, 100f))
-                windowBars[area] = fill to rest
-                cell.addView(track, lp(MATCH_PARENT, dp(8)).apply { topMargin = dp(8) })
-                r.addView(cell, lp(0, WRAP_CONTENT, 1f).apply { if (i == 1) marginStart = dp(10) })
+        names.forEachIndexed { i, (area, short, full) ->
+            val v = WindowSliderView(this, short).apply {
+                frameColor = th.line or 0x40000000
+                glassColor = th.accent
+                textColor = th.text
+                mutedColor = th.muted
+                slantRight = i % 2 == 1
+                onSet = { pos -> control { repo.setWindow(area, full, pos) } }
             }
-            grid.addView(r, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(10) })
+            windowSliders[area] = v
+            sliders.addView(v, lp(0, MATCH_PARENT, 1f).apply { if (i > 0) marginStart = dp(8) })
         }
-        wcard.addView(grid, lp(MATCH_PARENT, 0, 1f))
+        wcard.addView(sliders, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(10) })
         col.addView(wcard, lp(MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
         return col
     }
