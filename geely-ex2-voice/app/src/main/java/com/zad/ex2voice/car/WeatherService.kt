@@ -79,6 +79,10 @@ class WeatherService(context: Context) {
         if (j.optBoolean("success", false)) j.getDouble("latitude") to j.getDouble("longitude") else null
     } catch (_: Throwable) { null }
 
+    /** Best current position (GPS, else approximate from IP). Call off the main thread. */
+    fun locate(): Pair<Double, Double>? =
+        deviceLocation()?.let { it.latitude to it.longitude } ?: ipLocation()
+
     private fun fetch() {
         if (!online()) { status = "weather: offline"; return }
         try {

@@ -45,6 +45,9 @@ class MainActivity : Activity() {
     private lateinit var repo: VehicleRepository
     private lateinit var wifi: WifiController
     private lateinit var voice: VoiceController
+    private lateinit var assistant: com.zad.ex2voice.ai.AssistantService
+    /** Listen again once the avatar finishes speaking (Claude asked a question). */
+    private var listenAfterSpeech = false
     private lateinit var weatherSvc: com.zad.ex2voice.car.WeatherService
     private var voiceKeyReceiver: android.content.BroadcastReceiver? = null
     private val ECARX_VOICE_ACTION = "ecarx.intent.action.ECARX_KEY_RVOICEASSIST_EVENT"
@@ -146,8 +149,11 @@ class MainActivity : Activity() {
         repo.onCommandResult = { label, ok ->
             if (!ok) say(tr("معلش، العربية ما استجابتش لـ«$label».", "Sorry, the car didn't respond to \"$label\"."))
         }
+        assistant = com.zad.ex2voice.ai.AssistantService(this, aiActions)
         repo.start()
         handler.post(tick)
+        // Morning briefing on the first start of the day (gives TTS + weather a moment first).
+        handler.postDelayed({ assistant.maybeMorningBriefing(::aiReply) }, 9000)
     }
 
     override fun onDestroy() {
@@ -234,10 +240,20 @@ class MainActivity : Activity() {
         override fun onPartial(text: String) { say("«$text»", 8000, speak = false) }
         override fun onHeard(text: String) {
             say("«$text»", 3000, speak = false)
-            handleIntent(IntentParser.parse(text))
+            val intent = IntentParser.parse(text)
+            // Quick car commands stay local and instant; everything else goes to Claude.
+            if (::assistant.isInitialized && assistant.ready &&
+                (assistant.awaitingAnswer || intent is IntentParser.Intent.Unknown)) askAi(text)
+            else handleIntent(intent)
         }
         override fun onError(message: String) { say(message) }
-        override fun onSpeaking(active: Boolean) { avatar.talking = active }
+        override fun onSpeaking(active: Boolean) {
+            avatar.talking = active
+            if (!active && listenAfterSpeech) {
+                listenAfterSpeech = false
+                handler.postDelayed({ voice.listen() }, 400)
+            }
+        }
         override fun onLevel(level: Float) {
             // Live mic level so we can see the microphone actually hears something.
             val bars = "▁▂▃▄▅▆▇█"
@@ -341,6 +357,137 @@ class MainActivity : Activity() {
             }
             is IntentParser.Intent.Unknown -> say(tr("سمعتك بتقول «${intent.text}»، بس لسه مش فاهم الأمر ده.", "I heard \"${intent.text}\" but I don't know that command yet."))
         }
+    }
+
+    // ------------------------------------------------------------------ AI assistant (Claude)
+
+    private fun askAi(text: String) {
+        say(tr("بفكّر…", "Thinking…"), 30_000, speak = false)
+        assistant.ask(text, ::aiReply)
+    }
+
+    private fun aiReply(text: String) {
+        listenAfterSpeech = assistant.awaitingAnswer && voice.ttsReady
+        say(text, (2500L + text.length * 70L).coerceAtMost(20_000L))
+    }
+
+    private fun aiKeyDialog() {
+        val input = EditText(this).apply {
+            hint = "sk-ant-..."
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(assistant.apiKey)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(tr("مفتاح Claude API", "Claude API key"))
+            .setMessage(tr("المفتاح بيتحفظ على الشاشة دي بس. تجيبه من console.anthropic.com",
+                "The key is stored only on this head unit. Get one at console.anthropic.com"))
+            .setView(input)
+            .setPositiveButton(tr("حفظ", "Save")) { _, _ ->
+                assistant.apiKey = input.text.toString()
+                if (assistant.ready) askAi(tr("[EVENT] The assistant was just enabled. Introduce yourself in one sentence, then ask for the office address so you can suggest routes.",
+                    "[EVENT] The assistant was just enabled. Introduce yourself in one sentence, then ask for the office address so you can suggest routes."))
+                else say(tr("المفتاح لازم يبدأ بـ sk-", "The key should start with sk-"), 4000, speak = false)
+            }
+            .setNeutralButton(tr("محادثة جديدة", "New conversation")) { _, _ -> assistant.resetConversation() }
+            .setNegativeButton(tr("إلغاء", "Cancel"), null)
+            .show()
+    }
+
+    /** Runs [block] on the UI thread and waits for its result (tools are called from a worker). */
+    private fun <T> onMain(block: () -> T): T {
+        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var result: Result<T>? = null
+        handler.post { result = runCatching(block); latch.countDown() }
+        latch.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        return result?.getOrThrow() ?: throw IllegalStateException("UI timeout")
+    }
+
+    private val aiActions = object : com.zad.ex2voice.ai.AssistantService.Actions {
+        override fun english() = Lang.en
+
+        override fun status(): String = onMain {
+            val parts = mutableListOf<String>()
+            num("socPct")?.toFloat()?.takeIf { it in 1f..100f }?.let { parts += "battery ${it.toInt()}%" }
+            num("range")?.let { parts += "range ${it.toInt()} km" }
+            num("speed")?.let { parts += "speed ${(it.toFloat() * 3.6f).toInt()} km/h" }
+            parts += if (repo.isParked()) "parked" else "driving"
+            parts += "climate ${if (on("hvacPower")) "on" else "off"}, A/C ${if (on("acOn")) "on" else "off"}"
+            repo.currentTempC()?.let { parts += "set temp ${fmtC(it)}°C" }
+            num("fan")?.let { parts += "fan ${it.toInt()}" }
+            parts += "recirculation ${if (on("recirc")) "on" else "off"}"
+            parts += "wifi ${if (wifi.isEnabled) "on" + (wifi.currentSsid()?.let { " ($it)" } ?: "") else "off"}"
+            parts.joinToString(", ")
+        }
+
+        override fun climate(power: Boolean?, ac: Boolean?, tempC: Float?, fan: Int?, recirc: Boolean?): String = onMain {
+            repo.writesEnabled = true
+            val done = mutableListOf<String>()
+            power?.let { repo.setPower(it); done += "power=$it" }
+            ac?.let { repo.setAc(it); done += "ac=$it" }
+            tempC?.let { val c = it.coerceIn(CarProps.TEMP_C_MIN, CarProps.TEMP_C_MAX); repo.setTemp(c); done += "temp=$c" }
+            fan?.let { val f = it.coerceIn(CarProps.FAN_MIN, CarProps.FAN_MAX); repo.setFan(f); done += "fan=$f" }
+            recirc?.let { repo.setRecirc(it); done += "recirc=$it" }
+            render()
+            if (done.isEmpty()) "nothing to change" else "sent: " + done.joinToString(", ")
+        }
+
+        override fun windows(which: String, percent: Int): String = onMain {
+            repo.writesEnabled = true
+            val all = listOf(
+                CarProps.AREA_WIN_FL to "قدّام شمال", CarProps.AREA_WIN_FR to "قدّام يمين",
+                CarProps.AREA_WIN_RL to "ورا شمال", CarProps.AREA_WIN_RR to "ورا يمين",
+            )
+            val targets = when (which) {
+                "driver" -> all.take(1); "passenger" -> all.subList(1, 2); "rear" -> all.subList(2, 4); else -> all
+            }
+            targets.forEach { (a, n) -> repo.setWindow(a, n, percent) }
+            render()
+            "moving $which windows to $percent% open"
+        }
+
+        override fun wifi(on: Boolean): String = onMain {
+            if (wifi.setEnabled(on)) "wifi turned ${if (on) "on" else "off"}" else "error: wifi didn't change"
+        }
+
+        override fun playMedia(query: String, site: String): String = onMain {
+            handleIntentSilently(IntentParser.Intent.PlayMedia(query, site))
+            "playing \"$query\" on $site"
+        }
+
+        override fun navigate(lat: Double, lon: Double, label: String): String = onMain {
+            val uris = listOf(
+                "google.navigation:q=$lat,$lon",
+                "geo:$lat,$lon?q=$lat,$lon(${android.net.Uri.encode(label)})",
+            )
+            val ok = uris.any { u ->
+                try {
+                    val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (i.resolveActivity(packageManager) == null) false else { startActivity(i); true }
+                } catch (_: Throwable) { false }
+            }
+            if (ok) "navigation started" else "error: no navigation app installed on the head unit"
+        }
+
+        override fun location(): Pair<Double, Double>? = weatherSvc.locate()
+
+        override fun weather(): String = weatherSvc.current?.let { w ->
+            "${w.tempC.toInt()}°C ${w.sky.name.lowercase(Locale.US)}"
+        } ?: "unknown"
+    }
+
+    /** Same as a voice command, but the AI speaks its own reply. */
+    private fun handleIntentSilently(intent: IntentParser.Intent.PlayMedia) {
+        val q = java.net.URLEncoder.encode(intent.query, "UTF-8")
+        val url = when (intent.site) {
+            "anghami" -> "https://play.anghami.com/search/$q"
+            "spotify" -> "https://open.spotify.com/search/$q"
+            "soundcloud" -> "https://soundcloud.com/search?q=$q"
+            else -> "https://m.youtube.com/results?search_query=$q"
+        }
+        openBrowser(url)
+        if (intent.site == "youtube") browser?.autoPlayFirst = true
     }
 
     private fun downloadVoiceModel() {
@@ -982,6 +1129,8 @@ class MainActivity : Activity() {
         m.menu.add(0, 3, 2, Lang.t(if (repo.writesEnabled) "إيقاف التحكم" else "تفعيل التحكم"))
         m.menu.add(0, 10, 9, if (Lang.en) "اللغة: العربية" else "Language: English")
         m.menu.add(0, 11, 10, tr("تنزيل صوت للمحرك (إعدادات النطق)", "Voice engine settings / download voice"))
+        m.menu.add(0, 12, 11, tr("المساعد الذكي (Claude): " + (if (assistant.ready) "شغّال ✓" else "حط المفتاح"),
+            "AI assistant (Claude): " + (if (assistant.ready) "on ✓" else "add API key")))
         m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
         m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
         m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))
@@ -997,6 +1146,7 @@ class MainActivity : Activity() {
                 7 -> { Avatar3DView.reset(this); say("${avatar.status}. لو كان مقفول، هيتجرّب تاني المرة الجاية اللي تفتح فيها التطبيق.", 8000, speak = false) }
                 6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
                 8 -> downloadVoiceModel()
+                12 -> aiKeyDialog()
                 11 -> openTtsSettings()
                 10 -> {
                     Lang.set(this, !Lang.en)

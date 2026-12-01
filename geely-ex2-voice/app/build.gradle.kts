@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 33
-        versionName = "3.3-icon"
+        versionCode = 34
+        versionName = "3.4-ai"
     }
 
     signingConfigs {
@@ -56,6 +56,13 @@ android {
     lint {
         abortOnError = false
     }
+    packaging {
+        resources {
+            excludes += listOf("META-INF/versions/9/module-info.class", "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST")
+            pickFirsts += listOf("META-INF/*.version")
+        }
+    }
 }
 
 dependencies {
@@ -67,6 +74,8 @@ dependencies {
     // Offline Arabic speech recognition (no Google services on the head unit)
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // AI assistant: Claude via the official Anthropic Java SDK
+    implementation("com.anthropic:anthropic-java:3.3.0")
 }
 
 if (!hasPlatformKey) {
