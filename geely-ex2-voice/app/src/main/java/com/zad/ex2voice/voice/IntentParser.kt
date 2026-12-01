@@ -20,6 +20,8 @@ object IntentParser {
         data class Wifi(val on: Boolean) : Intent()
         data class WifiConnect(val name: String) : Intent()
         object Status : Intent()
+        /** "play X on YouTube / Anghami / Spotify" */
+        data class PlayMedia(val query: String, val site: String) : Intent()
         data class Unknown(val text: String) : Intent()
     }
 
@@ -54,6 +56,11 @@ object IntentParser {
         val arabic = raw.count { it in '\u0600'..'\u06FF' }
         if (latin > arabic) return parseEnglish(raw)
         val t = normalize(raw)
+        // "شغل عمرو دياب على يوتيوب" / "شغلي اغنيه … على انغامي"
+        Regex("^(?:شغل|شغلي|شغللي|حط)\\s+(?:اغنيه|اغاني)?\\s*(.+?)\\s+(?:على|علي|ع|من)\\s+(يوتيوب|اليوتيوب|انغامي|سبوتيفاي)$").find(t)?.let { m ->
+            val site = when { m.groupValues[2].contains("يوتيوب") -> "youtube"; m.groupValues[2].contains("انغامي") -> "anghami"; else -> "spotify" }
+            return Intent.PlayMedia(m.groupValues[1].trim(), site)
+        }
 
         // status (before greeting so "قولي البطاريه كام" isn't a greeting)
         if (has(t, "البطاريه كام", "الشحن كام", "فاضل كام", "باقي كام", "المسافه كام")) return Intent.Status
@@ -206,6 +213,10 @@ object IntentParser {
 
     fun parseEnglish(raw: String): Intent {
         val t = raw.lowercase().replace("a/c", "ac").replace("a c ", "ac ").replace("wi-fi", "wifi").replace("wi fi", "wifi")
+        Regex("^(?:please )?play (.+?)(?: on (youtube|anghami|spotify|soundcloud))?$").find(t.trim())?.let { m ->
+            val q = m.groupValues[1].trim()
+            if (q.isNotBlank() && q !in setOf("music", "next", "previous")) return Intent.PlayMedia(q, m.groupValues[2].ifBlank { "youtube" })
+        }
         fun has(vararg w: String) = w.any { Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(t) }
         val off = has("off", "stop", "disable")
 

@@ -152,7 +152,10 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
                 val scheme = request.url.scheme ?: ""
                 return scheme != "http" && scheme != "https"   // ignore intent:// etc.
             }
-            override fun onPageFinished(view: WebView, url: String?) { urlBox.setText(url ?: "") }
+            override fun onPageFinished(view: WebView, url: String?) {
+                urlBox.setText(url ?: "")
+                if (autoPlayFirst) tryAutoPlay(0)
+            }
         }
         webChromeClient = WebChromeClient()
     }
@@ -197,10 +200,50 @@ class BrowserPanel(context: Context, private val dp: (Int) -> Int, private val t
         load(url)
     }
 
-    /** Called often with the car speed (m/s): cover the video while moving faster than ~5 km/h. */
-    fun setMoving(moving: Boolean) {
-        val v = if (moving) View.VISIBLE else View.GONE
+    private var moving = false
+    private var videoShowing = false
+    private val checker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val checkVideo = object : Runnable {
+        override fun run() {
+            // Is a large, visible video playing? (music pages / audio-only don't count)
+            web?.evaluateJavascript("""
+                (function(){ var v=[].slice.call(document.querySelectorAll('video'));
+                  for (var i=0;i<v.length;i++){ var m=v[i], r=m.getBoundingClientRect();
+                    if(!m.paused && !m.ended && r.width>220 && r.height>130 &&
+                       getComputedStyle(m).visibility!=='hidden' && getComputedStyle(m).display!=='none') return true; }
+                  return false; })();
+            """.trimIndent()) { res -> videoShowing = res == "true"; updateCover() }
+            if (moving) checker.postDelayed(this, 1000)
+        }
+    }
+
+    private fun updateCover() {
+        val v = if (moving && videoShowing) View.VISIBLE else View.GONE
         if (cover.visibility != v) cover.visibility = v
+    }
+
+    /**
+     * Called often with whether the car moves faster than ~5 km/h. Only a visible playing video
+     * is covered; music sites, audio-only playback and normal pages stay usable.
+     */
+    fun setMoving(isMoving: Boolean) {
+        if (isMoving == moving) return
+        moving = isMoving
+        checker.removeCallbacks(checkVideo)
+        if (moving) checker.post(checkVideo) else { videoShowing = false; updateCover() }
+    }
+
+    /** For voice requests like "play X on YouTube": open the first result automatically. */
+    var autoPlayFirst = false
+
+    private fun tryAutoPlay(attempt: Int) {
+        if (!autoPlayFirst || attempt > 8) { autoPlayFirst = false; return }
+        checker.postDelayed({
+            web?.evaluateJavascript("""
+                (function(){ var a=document.querySelector('a[href*="/watch"]');
+                  if(a){ a.click(); return true; } return false; })();
+            """.trimIndent()) { res -> if (res == "true") autoPlayFirst = false else tryAutoPlay(attempt + 1) }
+        }, 1200)
     }
 
     fun close() {

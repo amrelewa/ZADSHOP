@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 32
-        versionName = "3.2-mediakeys"
+        versionCode = 33
+        versionName = "3.3-icon"
     }
 
     signingConfigs {

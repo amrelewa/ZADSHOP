@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EX2-style compact EV side view + voice waves (content kept inside the 66dp safe zone) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- voice waves -->
+    <path android:fillColor="#FF3FB8FF" android:pathData="M45.5,33h2.4v7h-2.4z" />
+    <path android:fillColor="#FF7FD3FF" android:pathData="M49.7,29.5h2.4v14h-2.4z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M53.9,27h2.4v19h-2.4z" />
+    <path android:fillColor="#FF7FD3FF" android:pathData="M58.1,30.5h2.4v12h-2.4z" />
+    <path android:fillColor="#FF3FB8FF" android:pathData="M62.3,34h2.4v5h-2.4z" />
+    <!-- body -->
+    <path android:fillColor="#FFEAF4FF"
+        android:pathData="M25,66 L25,59.5 C25,56.6 27,54.4 29.8,53.8 L39.5,51.6 L46.5,45.2 C48.2,43.6 50.4,42.8 52.7,42.8 L64.5,42.8 C67,42.8 69.2,43.9 70.7,45.9 L75.6,52.2 L80.4,53.6 C82.9,54.3 84.6,56.6 84.6,59.2 L84.6,66 Z" />
+    <!-- windows -->
+    <path android:fillColor="#FF0F3B6E"
+        android:pathData="M48.6,46.6 L43.6,51.6 L57.2,51.6 L57.2,46.2 L52.4,46.2 C51,46.2 49.6,46.3 48.6,46.6 Z" />
+    <path android:fillColor="#FF0F3B6E"
+        android:pathData="M60,46.2 L60,51.6 L72.4,51.6 L68.6,47.2 C68,46.6 67.1,46.2 66.2,46.2 Z" />
+    <!-- light strip -->
+    <path android:fillColor="#FF3FB8FF" android:pathData="M78.4,56.2h5.2v2h-5.2z" />
+    <!-- wheels -->
+    <path android:fillColor="#FF07142A" android:pathData="M29.5,66a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+    <path android:fillColor="#FF07142A" android:pathData="M66.5,66a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+    <path android:fillColor="#FFB0C4D8" android:pathData="M33,66a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z" />
+    <path android:fillColor="#FFB0C4D8" android:pathData="M70,66a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z" />
+</vector>

@@ -327,6 +327,18 @@ class MainActivity : Activity() {
                 num("range")?.let { parts += tr("فاضل ${it.toInt()} كيلو", "${it.toInt()} kilometers left") }
                 say(if (parts.isEmpty()) "مش قادر أقرا البطارية دلوقتي." else parts.joinToString(tr(" و", ", ")) + ".")
             }
+            is IntentParser.Intent.PlayMedia -> {
+                val q = java.net.URLEncoder.encode(intent.query, "UTF-8")
+                val url = when (intent.site) {
+                    "anghami" -> "https://play.anghami.com/search/$q"
+                    "spotify" -> "https://open.spotify.com/search/$q"
+                    "soundcloud" -> "https://soundcloud.com/search?q=$q"
+                    else -> "https://m.youtube.com/results?search_query=$q"
+                }
+                openBrowser(url)
+                if (intent.site == "youtube") browser?.autoPlayFirst = true
+                say(tr("حاضر، بشغّل ${intent.query}.", "Playing ${intent.query}."))
+            }
             is IntentParser.Intent.Unknown -> say(tr("سمعتك بتقول «${intent.text}»، بس لسه مش فاهم الأمر ده.", "I heard \"${intent.text}\" but I don't know that command yet."))
         }
     }
