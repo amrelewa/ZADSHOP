@@ -150,6 +150,8 @@ class MainActivity : Activity() {
             if (!ok) say(tr("معلش، العربية ما استجابتش لـ«$label».", "Sorry, the car didn't respond to \"$label\"."))
         }
         assistant = com.zad.ex2voice.ai.AssistantService(this, aiActions)
+        if (getSharedPreferences(com.zad.ex2voice.cam.BlindSpotService.PREFS, MODE_PRIVATE).getString("method", "off") != "off")
+            com.zad.ex2voice.cam.BlindSpotService.start(this)
         repo.start()
         handler.post(tick)
         // Morning briefing on the first start of the day (gives TTS + weather a moment first).
@@ -488,6 +490,70 @@ class MainActivity : Activity() {
         }
         openBrowser(url)
         if (intent.site == "youtube") browser?.autoPlayFirst = true
+    }
+
+    // ------------------------------------------------------------------ blind-spot camera setup
+
+    private fun blindSpotSetup() {
+        val Svc = com.zad.ex2voice.cam.BlindSpotService
+        if (Svc.instance == null) {
+            Svc.start(this)
+            say(tr("بشغّل خدمة الكاميرا… افتح الشاشة دي تاني بعد ثانيتين.", "Starting the camera service… open this again in 2 seconds."), 4000, speak = false)
+            return
+        }
+        val svc = Svc.instance!!
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(12)) }
+        val info = TextView(this).apply { textSize = 15f; setTextIsSelectable(true) }
+        col.addView(info)
+        fun refresh() {
+            info.text = buildString {
+                append(tr("الطريقة الحالية: ", "Current method: ")).append(svc.method)
+                if (svc.method == "camera") append(" (id ${svc.cameraId})")
+                if (svc.method == "app") append(" (${svc.appPackage})")
+                append("\n").append(svc.status)
+                append("\nTURN_SIGNAL = ${svc.turnSignal}   (1 = ${tr("يمين", "right")}, 2 = ${tr("شمال", "left")})")
+                append("\nRIGHT_BLIND_AREA_KEY = ${svc.rightBlind}")
+                append("\nAVM key = ${svc.avmKey}   gear = ${svc.gear}")
+                append(tr("\n\nشغّل الإشارة اليمين وشوف الرقم بيتغيّر.", "\n\nTurn on the right signal and watch the number change."))
+            }
+        }
+        refresh()
+        val ticker = object : Runnable { override fun run() { refresh(); handler.postDelayed(this, 500) } }
+        handler.post(ticker)
+
+        fun btn(label: String, onClick: () -> Unit) = col.addView(Button(this).apply {
+            text = label; isAllCaps = false; setOnClickListener { onClick(); refresh() }
+        })
+        col.addView(TextView(this).apply { text = tr("\nكاميرات أندرويد:", "\nAndroid cameras:"); textSize = 16f })
+        for ((id, desc) in svc.cameras()) {
+            if (id == "-") { col.addView(TextView(this).apply { text = desc }); continue }
+            btn(tr("جرّب كاميرا $id ($desc) — 8 ثواني", "Preview camera $id ($desc) — 8 s")) {
+                svc.showOverlay(id, "cam $id"); handler.postDelayed({ svc.hideOverlay() }, 8000)
+            }
+            btn(tr("✓ استخدم كاميرا $id مع الإشارة اليمين", "✓ Use camera $id with the right signal")) {
+                svc.cameraId = id; svc.method = "camera"
+            }
+        }
+        col.addView(TextView(this).apply { text = tr("\nكاميرا العربية نفسها:", "\nThe car's own view:"); textSize = 16f })
+        btn(tr("جرّب: اطلب من العربية الكاميرا اليمين (5 ثواني)", "Try: ask the car for its right view (5 s)")) {
+            Thread { val r = svc.writeBlind(1); runOnUiThread { say(r, 3000, speak = false) }
+                Thread.sleep(5000); svc.writeBlind(0) }.start()
+        }
+        btn(tr("✓ استخدم كاميرا العربية مع الإشارة اليمين", "✓ Use the car's view with the right signal")) { svc.method = "car" }
+        val apps = svc.cameraApps()
+        if (apps.isNotEmpty()) col.addView(TextView(this).apply { text = tr("\nبرامج الكاميرا في العربية:", "\nCamera apps on the head unit:"); textSize = 16f })
+        for ((pkg, how) in apps) {
+            btn(tr("افتح $pkg ($how)", "Open $pkg ($how)")) { svc.launch(pkg) }
+            btn(tr("✓ افتح $pkg مع الإشارة اليمين", "✓ Open $pkg with the right signal")) { svc.appPackage = pkg; svc.method = "app" }
+        }
+        btn(tr("✗ إيقاف الميزة", "✗ Turn the feature off")) { svc.method = "off" }
+
+        AlertDialog.Builder(this)
+            .setTitle(tr("كاميرا النقطة العميا", "Blind-spot camera"))
+            .setView(ScrollView(this).apply { addView(col) })
+            .setPositiveButton(tr("تمام", "Done"), null)
+            .setOnDismissListener { handler.removeCallbacks(ticker) }
+            .show()
     }
 
     private fun downloadVoiceModel() {
@@ -1131,6 +1197,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 11, 10, tr("تنزيل صوت للمحرك (إعدادات النطق)", "Voice engine settings / download voice"))
         m.menu.add(0, 12, 11, tr("المساعد الذكي (Claude): " + (if (assistant.ready) "شغّال ✓" else "حط المفتاح"),
             "AI assistant (Claude): " + (if (assistant.ready) "on ✓" else "add API key")))
+        m.menu.add(0, 13, 12, tr("كاميرا النقطة العميا (الإشارة اليمين)", "Blind-spot camera (right signal)"))
         m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
         m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
         m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))
@@ -1147,6 +1214,7 @@ class MainActivity : Activity() {
                 6 -> say("${voice.ttsStatus} · ${voice.sttStatus} · ${repo.voiceKeyStatus} · ${repo.lastVoiceKey}", 10000, speak = false)
                 8 -> downloadVoiceModel()
                 12 -> aiKeyDialog()
+                13 -> blindSpotSetup()
                 11 -> openTtsSettings()
                 10 -> {
                     Lang.set(this, !Lang.en)

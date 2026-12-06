@@ -68,6 +68,12 @@ object CarProps {
     const val MCU_KEY_CODE_PLAY_NEXT = 0x2140a643
     const val MCU_KEY_CODE_PLAY_PAUSE = 0x2140a644             // standard Android odometer (km) — car shows 1384
 
+    // ---------------- Blind-spot camera (right turn signal) ----------------
+    const val TURN_SIGNAL_STATE = 0x11400408           // standard VHAL: 0 none, 1 right, 2 left
+    const val RIGHT_BLIND_AREA_KEY = 0x2140a204        // RIGHT_BLIND_AREA_KEY_SIGNLE (car dump) — right blind-area view switch?
+    const val MCU_KEY_CODE_AVM = 0x2140a648            // 360-camera button (read-only listen)
+    const val TURN_RIGHT = 1
+
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
     const val HVAC_AC_ON = 0x21401023
@@ -148,6 +154,9 @@ object CarProps {
         PropSpec("brakePedal", BRAKE_PEDAL, intArrayOf(AREA_GLOBAL), "Brake pedal"),
         PropSpec("speed", PERF_VEHICLE_SPEED, intArrayOf(AREA_GLOBAL), "Vehicle speed (m/s)"),
         PropSpec("gear", GEAR_SELECTION, intArrayOf(AREA_GLOBAL), "Gear"),
+        PropSpec("turnSignal", TURN_SIGNAL_STATE, intArrayOf(AREA_GLOBAL), "TURN_SIGNAL_STATE (1=right, 2=left)"),
+        PropSpec("rightBlind", RIGHT_BLIND_AREA_KEY, intArrayOf(AREA_GLOBAL), "? RIGHT_BLIND_AREA_KEY_SIGNLE"),
+        PropSpec("avmKey", MCU_KEY_CODE_AVM, intArrayOf(AREA_GLOBAL), "MCU_KEY_CODE_AVM (360 button)"),
     )
 
     /** Whitelist. CarBridge throws if asked for anything else. */
@@ -162,6 +171,8 @@ object CarProps {
         WINDOW_MOVE, WINDOW_POS,
         // parked-only (gated in VehicleRepository.isParked)
         DOOR_LOCK, TBOX_ALL_DOOR_LOCK, LOCK_TRUNK,
+        // blind-spot view: only from the user's explicit choice in the camera setup screen
+        RIGHT_BLIND_AREA_KEY,
     )
 
     /** Value type is encoded in bits 16..23 of a VHAL property ID. */
