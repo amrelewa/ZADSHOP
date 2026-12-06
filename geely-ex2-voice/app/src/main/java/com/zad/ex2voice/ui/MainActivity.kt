@@ -150,8 +150,10 @@ class MainActivity : Activity() {
             if (!ok) say(tr("معلش، العربية ما استجابتش لـ«$label».", "Sorry, the car didn't respond to \"$label\"."))
         }
         assistant = com.zad.ex2voice.ai.AssistantService(this, aiActions)
-        if (getSharedPreferences(com.zad.ex2voice.cam.BlindSpotService.PREFS, MODE_PRIVATE).getString("method", "off") != "off")
-            com.zad.ex2voice.cam.BlindSpotService.start(this)
+        getSharedPreferences(com.zad.ex2voice.cam.BlindSpotService.PREFS, MODE_PRIVATE).let { p ->
+            if (p.getString("method", "off") != "off" || p.getString("methodL", "off") != "off")
+                com.zad.ex2voice.cam.BlindSpotService.start(this)
+        }
         repo.start()
         handler.post(tick)
         // Morning briefing on the first start of the day (gives TTS + weather a moment first).
@@ -507,14 +509,16 @@ class MainActivity : Activity() {
         col.addView(info)
         fun refresh() {
             info.text = buildString {
-                append(tr("الطريقة الحالية: ", "Current method: ")).append(svc.method)
+                append(tr("يمين: ", "Right: ")).append(svc.method)
                 if (svc.method == "camera") append(" (id ${svc.cameraId})")
-                if (svc.method == "app") append(" (${svc.appPackage})")
+                append(tr("   ·   شمال: ", "   ·   Left: ")).append(svc.methodLeft)
+                if (svc.methodLeft == "camera") append(" (id ${svc.cameraIdLeft})")
+                if (svc.method == "app" || svc.methodLeft == "app") append("\n${svc.appPackage}")
                 append("\n").append(svc.status)
                 append("\nTURN_SIGNAL = ${svc.turnSignal}   (1 = ${tr("يمين", "right")}, 2 = ${tr("شمال", "left")})")
                 append("\nRIGHT_BLIND_AREA_KEY = ${svc.rightBlind}")
                 append("\nAVM key = ${svc.avmKey}   gear = ${svc.gear}")
-                append(tr("\n\nشغّل الإشارة اليمين وشوف الرقم بيتغيّر.", "\n\nTurn on the right signal and watch the number change."))
+                append(tr("\n\nشغّل الإشارة يمين وشمال وشوف الرقم بيتغيّر.", "\n\nTurn on each signal and watch the number change."))
             }
         }
         refresh()
@@ -530,8 +534,11 @@ class MainActivity : Activity() {
             btn(tr("جرّب كاميرا $id ($desc) — 8 ثواني", "Preview camera $id ($desc) — 8 s")) {
                 svc.showOverlay(id, "cam $id"); handler.postDelayed({ svc.hideOverlay() }, 8000)
             }
-            btn(tr("✓ استخدم كاميرا $id مع الإشارة اليمين", "✓ Use camera $id with the right signal")) {
+            btn(tr("✓ كاميرا $id ← الإشارة اليمين", "✓ Camera $id ← right signal")) {
                 svc.cameraId = id; svc.method = "camera"
+            }
+            btn(tr("✓ كاميرا $id ← الإشارة الشمال", "✓ Camera $id ← left signal")) {
+                svc.cameraIdLeft = id; svc.methodLeft = "camera"
             }
         }
         col.addView(TextView(this).apply { text = tr("\nكاميرا العربية نفسها:", "\nThe car's own view:"); textSize = 16f })
@@ -544,9 +551,10 @@ class MainActivity : Activity() {
         if (apps.isNotEmpty()) col.addView(TextView(this).apply { text = tr("\nبرامج الكاميرا في العربية:", "\nCamera apps on the head unit:"); textSize = 16f })
         for ((pkg, how) in apps) {
             btn(tr("افتح $pkg ($how)", "Open $pkg ($how)")) { svc.launch(pkg) }
-            btn(tr("✓ افتح $pkg مع الإشارة اليمين", "✓ Open $pkg with the right signal")) { svc.appPackage = pkg; svc.method = "app" }
+            btn(tr("✓ افتح $pkg مع الإشارتين", "✓ Open $pkg with both signals")) { svc.appPackage = pkg; svc.method = "app"; svc.methodLeft = "app" }
         }
-        btn(tr("✗ إيقاف الميزة", "✗ Turn the feature off")) { svc.method = "off" }
+        btn(tr("✗ إيقاف اليمين", "✗ Right off")) { svc.method = "off" }
+        btn(tr("✗ إيقاف الشمال", "✗ Left off")) { svc.methodLeft = "off" }
 
         AlertDialog.Builder(this)
             .setTitle(tr("كاميرا النقطة العميا", "Blind-spot camera"))
@@ -1197,7 +1205,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 11, 10, tr("تنزيل صوت للمحرك (إعدادات النطق)", "Voice engine settings / download voice"))
         m.menu.add(0, 12, 11, tr("المساعد الذكي (Claude): " + (if (assistant.ready) "شغّال ✓" else "حط المفتاح"),
             "AI assistant (Claude): " + (if (assistant.ready) "on ✓" else "add API key")))
-        m.menu.add(0, 13, 12, tr("كاميرا النقطة العميا (الإشارة اليمين)", "Blind-spot camera (right signal)"))
+        m.menu.add(0, 13, 12, tr("كاميرا النقطة العميا (الإشارات)", "Blind-spot cameras (turn signals)"))
         m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
         m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
         m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))

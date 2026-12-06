@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 35
-        versionName = "3.5-blindspot"
+        versionCode = 36
+        versionName = "3.6-blindspot-lr"
     }
 
     signingConfigs {

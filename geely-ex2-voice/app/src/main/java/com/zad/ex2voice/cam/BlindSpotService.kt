@@ -56,8 +56,10 @@ class BlindSpotService : Service() {
     @Volatile var gear: Any? = null; private set
     @Volatile var status = "starting"; private set
 
-    private var showing = false
-    private var lastRightAt = 0L
+    /** Side currently shown: 0 none, TURN_RIGHT or TURN_LEFT. */
+    private var showing = 0
+    private var lastSide = 0
+    private var lastSideAt = 0L
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -109,43 +111,56 @@ class BlindSpotService : Service() {
             rightBlind = read(CarProps.RIGHT_BLIND_AREA_KEY)
             avmKey = read(CarProps.MCU_KEY_CODE_AVM)
             gear = read(CarProps.GEAR_SELECTION)
-            val right = (turnSignal as? Number)?.toInt() == CarProps.TURN_RIGHT
+            val sig = (turnSignal as? Number)?.toInt() ?: 0
             val reverse = (gear as? Number)?.toInt() == CarProps.GEAR_REVERSE
             val now = System.currentTimeMillis()
-            if (right && !reverse) lastRightAt = now
+            if ((sig == CarProps.TURN_RIGHT || sig == CarProps.TURN_LEFT) && !reverse) { lastSide = sig; lastSideAt = now }
             // The indicator blinks: keep the view up until it has been off for 2 s.
-            val want = !reverse && now - lastRightAt < 2000
+            val want = if (!reverse && now - lastSideAt < 2000) lastSide else 0
             if (want != showing) {
+                val old = showing
                 showing = want
-                val method = method
-                main.post { if (want) show(method) else hide(method) }
+                main.post {
+                    if (old != 0) hide(methodFor(old), old)
+                    if (want != 0) show(methodFor(want), want)
+                }
             }
             ioH.postDelayed(this, 150)
         }
     }
 
+    /** Method for the right signal ("method") and the left signal ("methodL"). */
     var method: String
         get() = prefs.getString("method", "off") ?: "off"
         set(v) { prefs.edit().putString("method", v).apply() }
+    var methodLeft: String
+        get() = prefs.getString("methodL", "off") ?: "off"
+        set(v) { prefs.edit().putString("methodL", v).apply() }
     var cameraId: String
         get() = prefs.getString("cameraId", "") ?: ""
         set(v) { prefs.edit().putString("cameraId", v).apply() }
+    var cameraIdLeft: String
+        get() = prefs.getString("cameraIdL", "") ?: ""
+        set(v) { prefs.edit().putString("cameraIdL", v).apply() }
+
+    private fun methodFor(side: Int) = if (side == CarProps.TURN_LEFT) methodLeft else method
     var appPackage: String
         get() = prefs.getString("app", "") ?: ""
         set(v) { prefs.edit().putString("app", v).apply() }
 
-    private fun show(method: String) {
+    private fun show(method: String, side: Int) {
+        val left = side == CarProps.TURN_LEFT
         when (method) {
-            "camera" -> showOverlay(cameraId, "R")
-            "car" -> ioH.post { writeBlind(1) }
+            "camera" -> showOverlay(if (left) cameraIdLeft else cameraId, if (left) "◀ L" else "R ▶", left)
+            "car" -> if (!left) ioH.post { writeBlind(1) }   // the car only exposes a right-side view
             "app" -> launch(appPackage)
         }
     }
 
-    private fun hide(method: String) {
+    private fun hide(method: String, side: Int) {
         when (method) {
             "camera" -> hideOverlay()
-            "car" -> ioH.post { writeBlind(0) }
+            "car" -> if (side != CarProps.TURN_LEFT) ioH.post { writeBlind(0) }
             "app" -> {}   // the car's camera app closes itself / driver closes it
         }
     }
@@ -170,7 +185,7 @@ class BlindSpotService : Service() {
 
     /** Floating camera window on the right half of the screen, over any app. */
     @SuppressLint("MissingPermission")
-    fun showOverlay(id: String, label: String) {
+    fun showOverlay(id: String, label: String, leftSide: Boolean = false) {
         if (id.isEmpty()) return
         hideOverlay()
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -182,7 +197,7 @@ class BlindSpotService : Service() {
         val tv = TextureView(this)
         box.addView(tv, FrameLayout.LayoutParams(-1, -1))
         box.addView(TextView(this).apply {
-            text = "▶ $label"; setTextColor(0xFFFFB020.toInt()); textSize = 22f; setPadding(18, 10, 18, 10)
+            text = label; setTextColor(0xFFFFB020.toInt()); textSize = 22f; setPadding(18, 10, 18, 10)
         }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         val dm = resources.displayMetrics
         val lp = WindowManager.LayoutParams(
@@ -190,7 +205,7 @@ class BlindSpotService : Service() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = 24 }
+        ).apply { gravity = (if (leftSide) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL; x = 24 }
         try { wm.addView(box, lp); overlay = box } catch (t: Throwable) {
             status = "overlay: ${t.javaClass.simpleName} ${t.message}"; return
         }
@@ -284,7 +299,7 @@ class BlindSpotService : Service() {
 /** Starts the blind-spot service when the head unit boots. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val mode = context.getSharedPreferences(BlindSpotService.PREFS, Context.MODE_PRIVATE).getString("method", "off")
-        if (mode != "off") BlindSpotService.start(context)
+        val p = context.getSharedPreferences(BlindSpotService.PREFS, Context.MODE_PRIVATE)
+        if (p.getString("method", "off") != "off" || p.getString("methodL", "off") != "off") BlindSpotService.start(context)
     }
 }

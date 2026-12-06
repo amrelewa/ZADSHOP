@@ -73,6 +73,7 @@ object CarProps {
     const val RIGHT_BLIND_AREA_KEY = 0x2140a204        // RIGHT_BLIND_AREA_KEY_SIGNLE (car dump) — right blind-area view switch?
     const val MCU_KEY_CODE_AVM = 0x2140a648            // 360-camera button (read-only listen)
     const val TURN_RIGHT = 1
+    const val TURN_LEFT = 2
 
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
