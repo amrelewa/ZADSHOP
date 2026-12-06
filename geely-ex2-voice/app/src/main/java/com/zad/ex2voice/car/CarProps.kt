@@ -174,6 +174,8 @@ object CarProps {
         DOOR_LOCK, TBOX_ALL_DOOR_LOCK, LOCK_TRUNK,
         // blind-spot view: only from the user's explicit choice in the camera setup screen
         RIGHT_BLIND_AREA_KEY,
+        // traffic-jam 360 view: simulated 360-button press, only if chosen in the setup screen
+        MCU_KEY_CODE_AVM,
     )
 
     /** Value type is encoded in bits 16..23 of a VHAL property ID. */

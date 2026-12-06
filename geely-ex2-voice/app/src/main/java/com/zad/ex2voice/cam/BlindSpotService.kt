@@ -111,6 +111,8 @@ class BlindSpotService : Service() {
             rightBlind = read(CarProps.RIGHT_BLIND_AREA_KEY)
             avmKey = read(CarProps.MCU_KEY_CODE_AVM)
             gear = read(CarProps.GEAR_SELECTION)
+            speedKmh = ((read(CarProps.PERF_VEHICLE_SPEED) as? Number)?.toFloat() ?: 0f) * 3.6f
+            checkTraffic((gear as? Number)?.toInt() == CarProps.GEAR_DRIVE)
             val sig = (turnSignal as? Number)?.toInt() ?: 0
             val reverse = (gear as? Number)?.toInt() == CarProps.GEAR_REVERSE
             val now = System.currentTimeMillis()
@@ -144,6 +146,73 @@ class BlindSpotService : Service() {
         set(v) { prefs.edit().putString("cameraIdL", v).apply() }
 
     private fun methodFor(side: Int) = if (side == CarProps.TURN_LEFT) methodLeft else method
+
+    // ------------------------------------------------------------------ traffic jam → 360 cameras
+
+    @Volatile var speedKmh = 0f; private set
+    @Volatile var trafficStatus = ""; private set
+    /** "off", "app" (360 app), "avmkey" (press the car's 360 button), "camera" (our window, cameraIdJam). */
+    var jamMethod: String
+        get() = prefs.getString("jamMethod", "off") ?: "off"
+        set(v) { prefs.edit().putString("jamMethod", v).apply() }
+    var cameraIdJam: String
+        get() = prefs.getString("cameraIdJam", "") ?: ""
+        set(v) { prefs.edit().putString("cameraIdJam", v).apply() }
+
+    private val samples = ArrayDeque<Pair<Long, Float>>()   // (time, km/h) over the last 90 s
+    private var inJam = false
+    private var jamShownAt = 0L
+    private var fastSince = 0L
+
+    /**
+     * Stop-and-go detection: in Drive, over the last 90 s the car never went above 20 km/h,
+     * averaged under 10 km/h, came to a stop at least twice and still moved in between.
+     * Ends after 15 s above 30 km/h.
+     */
+    private fun checkTraffic(inDrive: Boolean) {
+        val now = System.currentTimeMillis()
+        samples.addLast(now to speedKmh)
+        while (samples.isNotEmpty() && now - samples.first().first > 90_000) samples.removeFirst()
+        if (!inDrive) { samples.clear(); if (inJam) endJam(); trafficStatus = "not in D"; return }
+        val span = now - (samples.firstOrNull()?.first ?: now)
+        val max = samples.maxOfOrNull { it.second } ?: 0f
+        val avg = samples.map { it.second }.average().toFloat()
+        var stops = 0; var wasStopped = false
+        for ((_, v) in samples) { val st = v < 1f; if (st && !wasStopped) stops++; wasStopped = st }
+        trafficStatus = String.format(java.util.Locale.US, "%.0f km/h · 90s max %.0f avg %.0f stops %d%s",
+            speedKmh, max, avg, stops, if (inJam) " · JAM" else "")
+        if (!inJam) {
+            val jam = span > 80_000 && max < 20f && avg in 1f..10f && stops >= 2
+            if (jam && now - jamShownAt > 5 * 60_000L && jamMethod != "off") {
+                inJam = true; jamShownAt = now
+                main.post { showJam() }
+            }
+        } else {
+            if (speedKmh > 30f) { if (fastSince == 0L) fastSince = now } else fastSince = 0L
+            if (fastSince != 0L && now - fastSince > 15_000) endJam()
+        }
+    }
+
+    private fun endJam() {
+        inJam = false; fastSince = 0L
+        if (jamMethod == "camera" && showing == 0) main.post { hideOverlay() }
+    }
+
+    fun showJam() {
+        when (jamMethod) {
+            "app" -> launch(appPackage)
+            "avmkey" -> ioH.post { pressAvmKey() }
+            "camera" -> showOverlay(cameraIdJam, "360", false)
+        }
+    }
+
+    /** Simulates a press of the car's 360 button (only if chosen in the setup screen). */
+    fun pressAvmKey(): String = try {
+        val r = bridge.set(CarProps.MCU_KEY_CODE_AVM, CarProps.AREA_GLOBAL, 1)
+        Thread.sleep(300)
+        bridge.set(CarProps.MCU_KEY_CODE_AVM, CarProps.AREA_GLOBAL, 0)
+        if (r.ok) "360 key sent" else "error: ${r.error}"
+    } catch (t: Throwable) { "error: ${CarBridge.describe(t)}" }
     var appPackage: String
         get() = prefs.getString("app", "") ?: ""
         set(v) { prefs.edit().putString("app", v).apply() }
@@ -300,6 +369,6 @@ class BlindSpotService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = context.getSharedPreferences(BlindSpotService.PREFS, Context.MODE_PRIVATE)
-        if (p.getString("method", "off") != "off" || p.getString("methodL", "off") != "off") BlindSpotService.start(context)
+        if (listOf("method", "methodL", "jamMethod").any { p.getString(it, "off") != "off" }) BlindSpotService.start(context)
     }
 }

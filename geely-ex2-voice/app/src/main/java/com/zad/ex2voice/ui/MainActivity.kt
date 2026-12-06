@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         }
         assistant = com.zad.ex2voice.ai.AssistantService(this, aiActions)
         getSharedPreferences(com.zad.ex2voice.cam.BlindSpotService.PREFS, MODE_PRIVATE).let { p ->
-            if (p.getString("method", "off") != "off" || p.getString("methodL", "off") != "off")
+            if (listOf("method", "methodL", "jamMethod").any { p.getString(it, "off") != "off" })
                 com.zad.ex2voice.cam.BlindSpotService.start(this)
         }
         repo.start()
@@ -518,6 +518,7 @@ class MainActivity : Activity() {
                 append("\nTURN_SIGNAL = ${svc.turnSignal}   (1 = ${tr("يمين", "right")}, 2 = ${tr("شمال", "left")})")
                 append("\nRIGHT_BLIND_AREA_KEY = ${svc.rightBlind}")
                 append("\nAVM key = ${svc.avmKey}   gear = ${svc.gear}")
+                append(tr("\nالزحمة: ", "\nTraffic: ")).append(svc.jamMethod).append(" — ").append(svc.trafficStatus)
                 append(tr("\n\nشغّل الإشارة يمين وشمال وشوف الرقم بيتغيّر.", "\n\nTurn on each signal and watch the number change."))
             }
         }
@@ -540,6 +541,9 @@ class MainActivity : Activity() {
             btn(tr("✓ كاميرا $id ← الإشارة الشمال", "✓ Camera $id ← left signal")) {
                 svc.cameraIdLeft = id; svc.methodLeft = "camera"
             }
+            btn(tr("✓ كاميرا $id ← في الزحمة", "✓ Camera $id ← in traffic")) {
+                svc.cameraIdJam = id; svc.jamMethod = "camera"
+            }
         }
         col.addView(TextView(this).apply { text = tr("\nكاميرا العربية نفسها:", "\nThe car's own view:"); textSize = 16f })
         btn(tr("جرّب: اطلب من العربية الكاميرا اليمين (5 ثواني)", "Try: ask the car for its right view (5 s)")) {
@@ -553,6 +557,14 @@ class MainActivity : Activity() {
             btn(tr("افتح $pkg ($how)", "Open $pkg ($how)")) { svc.launch(pkg) }
             btn(tr("✓ افتح $pkg مع الإشارتين", "✓ Open $pkg with both signals")) { svc.appPackage = pkg; svc.method = "app"; svc.methodLeft = "app" }
         }
+        col.addView(TextView(this).apply { text = tr("\nالزحمة (وقوف ومشي تحت 20 كم لمدة دقيقة ونص):", "\nTraffic jam (stop-and-go under 20 km/h for 90 s):"); textSize = 16f })
+        btn(tr("جرّب: دوس زرار الـ360 بتاع العربية", "Try: press the car's 360 button")) {
+            Thread { val r = svc.pressAvmKey(); runOnUiThread { say(r, 3000, speak = false) } }.start()
+        }
+        btn(tr("✓ في الزحمة: دوس زرار الـ360", "✓ In traffic: press the 360 button")) { svc.jamMethod = "avmkey" }
+        if (svc.appPackage.isNotEmpty())
+            btn(tr("✓ في الزحمة: افتح ${svc.appPackage}", "✓ In traffic: open ${svc.appPackage}")) { svc.jamMethod = "app" }
+        btn(tr("✗ إيقاف الزحمة", "✗ Traffic off")) { svc.jamMethod = "off" }
         btn(tr("✗ إيقاف اليمين", "✗ Right off")) { svc.method = "off" }
         btn(tr("✗ إيقاف الشمال", "✗ Left off")) { svc.methodLeft = "off" }
 
