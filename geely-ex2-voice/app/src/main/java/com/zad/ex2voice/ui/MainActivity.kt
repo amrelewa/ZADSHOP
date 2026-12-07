@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         }
         assistant = com.zad.ex2voice.ai.AssistantService(this, aiActions)
         getSharedPreferences(com.zad.ex2voice.cam.BlindSpotService.PREFS, MODE_PRIVATE).let { p ->
-            if (listOf("method", "methodL", "jamMethod").any { p.getString(it, "off") != "off" })
+            if (listOf("method", "methodL", "jamMethod", "radarMethod").any { p.getString(it, "off") != "off" })
                 com.zad.ex2voice.cam.BlindSpotService.start(this)
         }
         repo.start()
@@ -519,6 +519,10 @@ class MainActivity : Activity() {
                 append("\nRIGHT_BLIND_AREA_KEY = ${svc.rightBlind}")
                 append("\nAVM key = ${svc.avmKey}   gear = ${svc.gear}")
                 append(tr("\nالزحمة: ", "\nTraffic: ")).append(svc.jamMethod).append(" — ").append(svc.trafficStatus)
+                append(tr("\n\nالإشارات: ", "\n\nSignals: ")).append(svc.signals)
+                append(tr("\nالرادار: ", "\nRadar: ")).append(svc.radar)
+                append(tr("\nالرادار قدّام: ", "\nFront radar: ")).append(svc.radarMethod)
+                    .append(" · area ${svc.radarFrontArea} = ${svc.frontDistance} · ").append(tr("يفتح تحت ", "opens below ")).append(svc.radarThreshold)
                 append(tr("\n\nشغّل الإشارة يمين وشمال وشوف الرقم بيتغيّر.", "\n\nTurn on each signal and watch the number change."))
             }
         }
@@ -565,6 +569,16 @@ class MainActivity : Activity() {
         if (svc.appPackage.isNotEmpty())
             btn(tr("✓ في الزحمة: افتح ${svc.appPackage}", "✓ In traffic: open ${svc.appPackage}")) { svc.jamMethod = "app" }
         btn(tr("✗ إيقاف الزحمة", "✗ Traffic off")) { svc.jamMethod = "off" }
+        col.addView(TextView(this).apply { text = tr("\nالرادار (لما تقرب من حاجة قدامك، تحت 15 كم):", "\nRadar (close to something in front, under 15 km/h):"); textSize = 16f })
+        btn(tr("✓ الرادار: دوس زرار الـ360", "✓ Radar: press the 360 button")) { svc.radarMethod = "avmkey" }
+        if (svc.appPackage.isNotEmpty())
+            btn(tr("✓ الرادار: افتح ${svc.appPackage}", "✓ Radar: open ${svc.appPackage}")) { svc.radarMethod = "app" }
+        if (svc.cameraIdJam.isNotEmpty())
+            btn(tr("✓ الرادار: كاميرا ${svc.cameraIdJam}", "✓ Radar: camera ${svc.cameraIdJam}")) { svc.radarMethod = "camera" }
+        btn(tr("الحساس القدّامي: بدّل بين 5 و 6", "Front sensor: switch between 5 and 6")) { svc.radarFrontArea = if (svc.radarFrontArea == 5) 6 else 5 }
+        btn(tr("المسافة −10", "Distance −10")) { svc.radarThreshold = svc.radarThreshold - 10 }
+        btn(tr("المسافة +10", "Distance +10")) { svc.radarThreshold = svc.radarThreshold + 10 }
+        btn(tr("✗ إيقاف الرادار", "✗ Radar off")) { svc.radarMethod = "off" }
         btn(tr("✗ إيقاف اليمين", "✗ Right off")) { svc.method = "off" }
         btn(tr("✗ إيقاف الشمال", "✗ Left off")) { svc.methodLeft = "off" }
 

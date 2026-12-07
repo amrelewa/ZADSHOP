@@ -73,6 +73,21 @@ object CarProps {
     const val RIGHT_BLIND_AREA_KEY = 0x2140a204        // RIGHT_BLIND_AREA_KEY_SIGNLE (car dump) — right blind-area view switch?
     const val MCU_KEY_CODE_AVM = 0x2140a648            // 360-camera button (read-only listen)
     const val TURN_RIGHT = 1
+    // From the car's property dump (user-provided). Read-only.
+    const val BODY_TURN_LEFT_STATE = 0x2140209c
+    const val BODY_TURN_RIGHT_STATE = 0x2140209d
+    const val BODY_TURN_LEFT_SWITCH = 0x214020a5
+    const val BODY_TURN_RIGHT_SWITCH = 0x214020a6
+    const val BCM_TURN_LEVER_STATUS = 0x2140a205
+    const val BCM_HAZARD_STS = 0x2140a632
+    // Parking radar (read-only)
+    const val PDC_NEAREST_DISTANCE = 0x2140a669          // areas 0x5 / 0x6 (front / rear?)
+    const val RADAR_OBSTACLE_DISTANCE = 0x22408010       // per sensor, areas 0x1..0x200
+    val RADAR_AREAS = intArrayOf(0x1, 0x2, 0x4, 0x10, 0x20, 0x40, 0x100, 0x200)
+    const val RADAR_FRONT_ACTIVE = 0x2140208a
+    // 360 view state (read-only for now — to learn what the car writes when it opens the 360 view)
+    const val AVM_DISPLAY_SWITCH_FROM = 0x2140a654
+    const val AVM_SHOW_MODE = 0x2140a668
     const val TURN_LEFT = 2
 
     // ---------------- READ + WRITE later (climate) ----------------
@@ -158,6 +173,17 @@ object CarProps {
         PropSpec("turnSignal", TURN_SIGNAL_STATE, intArrayOf(AREA_GLOBAL), "TURN_SIGNAL_STATE (1=right, 2=left)"),
         PropSpec("rightBlind", RIGHT_BLIND_AREA_KEY, intArrayOf(AREA_GLOBAL), "? RIGHT_BLIND_AREA_KEY_SIGNLE"),
         PropSpec("avmKey", MCU_KEY_CODE_AVM, intArrayOf(AREA_GLOBAL), "MCU_KEY_CODE_AVM (360 button)"),
+        PropSpec("turnL", BODY_TURN_LEFT_STATE, intArrayOf(AREA_GLOBAL), "BODY_TURN_LEFT_SIGNAL_STATE"),
+        PropSpec("turnR", BODY_TURN_RIGHT_STATE, intArrayOf(AREA_GLOBAL), "BODY_TURN_RIGHT_SIGNAL_STATE"),
+        PropSpec("turnLSw", BODY_TURN_LEFT_SWITCH, intArrayOf(AREA_GLOBAL), "BODY_TURN_LEFT_SIGNAL_SWITCH"),
+        PropSpec("turnRSw", BODY_TURN_RIGHT_SWITCH, intArrayOf(AREA_GLOBAL), "BODY_TURN_RIGHT_SIGNAL_SWITCH"),
+        PropSpec("turnLever", BCM_TURN_LEVER_STATUS, intArrayOf(AREA_GLOBAL), "BCM_TURN_LEVER_STATUS"),
+        PropSpec("hazard", BCM_HAZARD_STS, intArrayOf(AREA_GLOBAL), "BCM_HazardSts"),
+        PropSpec("pdcNearest", PDC_NEAREST_DISTANCE, intArrayOf(0x5, 0x6), "PDC_NEAREST_DISTANCE (5/6)"),
+        PropSpec("radarDist", RADAR_OBSTACLE_DISTANCE, RADAR_AREAS, "DRIVE_RADAR_OBSTACLE_DISTANCE_INFO"),
+        PropSpec("radarFront", RADAR_FRONT_ACTIVE, intArrayOf(AREA_GLOBAL), "DRIVE_RADAR_FRONT_ACTIVE_ON"),
+        PropSpec("avmFrom", AVM_DISPLAY_SWITCH_FROM, intArrayOf(AREA_GLOBAL), "AVM_DISPLAY_SWITCH_FROM"),
+        PropSpec("avmMode", AVM_SHOW_MODE, intArrayOf(AREA_GLOBAL), "INFO_ID_AVM_SHOW_MODE"),
     )
 
     /** Whitelist. CarBridge throws if asked for anything else. */

@@ -101,6 +101,45 @@ class BlindSpotService : Service() {
 
     // ------------------------------------------------------------------ turn signal
 
+    private fun readArea(id: Int, area: Int): Int? = try {
+        bridge.get(id, area).let { if (it.ok) (it.value as? Number)?.toInt() ?: (it.value as? Boolean)?.let { b -> if (b) 1 else 0 } else null }
+    } catch (_: Throwable) { null }
+
+    /** Live raw values shown in the setup screen so we can learn this car's encoding. */
+    @Volatile var signals = ""; private set
+    @Volatile var radar = ""; private set
+    @Volatile var frontDistance: Int? = null; private set
+
+    /** Which side the driver is signalling, from this car's own BODY_* / BCM signals. */
+    private fun readSide(): Int {
+        val l = readArea(CarProps.BODY_TURN_LEFT_STATE, 0)
+        val r = readArea(CarProps.BODY_TURN_RIGHT_STATE, 0)
+        val lSw = readArea(CarProps.BODY_TURN_LEFT_SWITCH, 0)
+        val rSw = readArea(CarProps.BODY_TURN_RIGHT_SWITCH, 0)
+        val lever = readArea(CarProps.BCM_TURN_LEVER_STATUS, 0)
+        val hazard = readArea(CarProps.BCM_HAZARD_STS, 0)
+        val std = (turnSignal as? Number)?.toInt()
+        signals = "L state=$l sw=$lSw · R state=$r sw=$rSw · lever=$lever · hazard=$hazard · std=$std"
+        val left = (l ?: 0) > 0 || (lSw ?: 0) > 0 || std == CarProps.TURN_LEFT
+        val right = (r ?: 0) > 0 || (rSw ?: 0) > 0 || std == CarProps.TURN_RIGHT
+        // Hazard lights blink both sides: not a lane change.
+        if ((hazard ?: 0) > 0 || (left && right)) return 0
+        return when { right -> CarProps.TURN_RIGHT; left -> CarProps.TURN_LEFT; else -> 0 }
+    }
+
+    private var radarTick = 0
+    private fun readRadar() {
+        if (radarTick++ % 2 != 0) return   // every 300 ms is plenty
+        val near5 = readArea(CarProps.PDC_NEAREST_DISTANCE, 0x5)
+        val near6 = readArea(CarProps.PDC_NEAREST_DISTANCE, 0x6)
+        val per = CarProps.RADAR_AREAS.map { a -> readArea(CarProps.RADAR_OBSTACLE_DISTANCE, a) }
+        val active = readArea(CarProps.RADAR_FRONT_ACTIVE, 0)
+        val avmFrom = readArea(CarProps.AVM_DISPLAY_SWITCH_FROM, 0)
+        val avmMode = readArea(CarProps.AVM_SHOW_MODE, 0)
+        radar = "nearest 5=$near5 6=$near6 · sensors=${per.joinToString(",") { it?.toString() ?: "-" }} · frontActive=$active · avmFrom=$avmFrom avmMode=$avmMode"
+        frontDistance = if (radarFrontArea == 5) near5 else near6
+    }
+
     private fun read(id: Int): Any? = try {
         bridge.get(id, CarProps.AREA_GLOBAL).let { if (it.ok) it.value else null }
     } catch (_: Throwable) { null }
@@ -113,7 +152,9 @@ class BlindSpotService : Service() {
             gear = read(CarProps.GEAR_SELECTION)
             speedKmh = ((read(CarProps.PERF_VEHICLE_SPEED) as? Number)?.toFloat() ?: 0f) * 3.6f
             checkTraffic((gear as? Number)?.toInt() == CarProps.GEAR_DRIVE)
-            val sig = (turnSignal as? Number)?.toInt() ?: 0
+            val sig = readSide()
+            readRadar()
+            checkRadar()
             val reverse = (gear as? Number)?.toInt() == CarProps.GEAR_REVERSE
             val now = System.currentTimeMillis()
             if ((sig == CarProps.TURN_RIGHT || sig == CarProps.TURN_LEFT) && !reverse) { lastSide = sig; lastSideAt = now }
@@ -190,6 +231,46 @@ class BlindSpotService : Service() {
         } else {
             if (speedKmh > 30f) { if (fastSince == 0L) fastSince = now } else fastSince = 0L
             if (fastSince != 0L && now - fastSince > 15_000) endJam()
+        }
+    }
+
+    // ------------------------------------------------------------------ radar: something close in front
+
+    var radarMethod: String
+        get() = prefs.getString("radarMethod", "off") ?: "off"
+        set(v) { prefs.edit().putString("radarMethod", v).apply() }
+    /** Raw distance value below which we open the cameras (units learnt from the live value). */
+    var radarThreshold: Int
+        get() = prefs.getInt("radarThreshold", 60)
+        set(v) { prefs.edit().putInt("radarThreshold", v.coerceIn(1, 1000)).apply() }
+    var radarFrontArea: Int
+        get() = prefs.getInt("radarFrontArea", 5)
+        set(v) { prefs.edit().putInt("radarFrontArea", v).apply() }
+
+    private var radarShownAt = 0L
+    private var radarOpen = false
+
+    private fun checkRadar() {
+        if (radarMethod == "off") return
+        val d = frontDistance
+        val inDrive = (gear as? Number)?.toInt() == CarProps.GEAR_DRIVE
+        val now = System.currentTimeMillis()
+        // 0 usually means "nothing detected"; only react to a real reading under the threshold, at low speed.
+        val close = inDrive && speedKmh < 15f && d != null && d in 1 until radarThreshold
+        if (close && !radarOpen && now - radarShownAt > 60_000L) {
+            radarOpen = true; radarShownAt = now
+            main.post { showFor(radarMethod) }
+        } else if (radarOpen && (d == null || d == 0 || d > radarThreshold * 2 || speedKmh > 20f)) {
+            radarOpen = false
+            if (radarMethod == "camera" && showing == 0 && !inJam) main.post { hideOverlay() }
+        }
+    }
+
+    private fun showFor(m: String) {
+        when (m) {
+            "app" -> launch(appPackage)
+            "avmkey" -> ioH.post { pressAvmKey() }
+            "camera" -> showOverlay(cameraIdJam, "360", false)
         }
     }
 
@@ -369,6 +450,6 @@ class BlindSpotService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = context.getSharedPreferences(BlindSpotService.PREFS, Context.MODE_PRIVATE)
-        if (listOf("method", "methodL", "jamMethod").any { p.getString(it, "off") != "off" }) BlindSpotService.start(context)
+        if (listOf("method", "methodL", "jamMethod", "radarMethod").any { p.getString(it, "off") != "off" }) BlindSpotService.start(context)
     }
 }
