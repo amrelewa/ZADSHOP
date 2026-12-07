@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 38
-        versionName = "3.8-radar-signals"
+        versionCode = 39
+        versionName = "3.9-signals-fix"
     }
 
     signingConfigs {

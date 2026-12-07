@@ -120,12 +120,18 @@ class BlindSpotService : Service() {
         val hazard = readArea(CarProps.BCM_HAZARD_STS, 0)
         val std = (turnSignal as? Number)?.toInt()
         signals = "L state=$l sw=$lSw · R state=$r sw=$rSw · lever=$lever · hazard=$hazard · std=$std"
-        val left = (l ?: 0) > 0 || (lSw ?: 0) > 0 || std == CarProps.TURN_LEFT
-        val right = (r ?: 0) > 0 || (rSw ?: 0) > 0 || std == CarProps.TURN_RIGHT
+        // Verified on the car: BODY_TURN_*_SIGNAL_STATE is 1 = lamp off, 2 = lamp on (it blinks 1↔2);
+        // the 2 s hold in the poll loop keeps the view up between blinks.
+        val left = l == SIGNAL_ON
+        val right = r == SIGNAL_ON
         // Hazard lights blink both sides: not a lane change.
-        if ((hazard ?: 0) > 0 || (left && right)) return 0
+        if (left && right) { hazardUntil = System.currentTimeMillis() + 1500; return 0 }
+        if (System.currentTimeMillis() < hazardUntil) return 0
         return when { right -> CarProps.TURN_RIGHT; left -> CarProps.TURN_LEFT; else -> 0 }
     }
+
+    private var hazardUntil = 0L
+    private val SIGNAL_ON = 2
 
     private var radarTick = 0
     private fun readRadar() {
