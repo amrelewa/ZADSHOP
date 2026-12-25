@@ -654,9 +654,41 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * This EX2 has indirect TPMS (no pressure numbers, the car's own screen shows only a warning):
+     * per-tire warning from ITPMS_TYRE_WARN (areas FL/FR/RL/RR), assumed 0 = normal.
+     */
+    private fun tireWarn(i: Int): Int? =
+        (repo.get("itpmsWarn")[CarProps.TIRE_AREAS[i]]?.takeIf { it.error == null }?.value as? Number)?.toInt()
+
+    private val tireNames = listOf("قدّام شمال", "قدّام يمين", "ورا شمال", "ورا يمين")
+
     private fun renderTires() {
         if (tireViews[0] == null) return
-        val names = listOf("قدّام شمال", "قدّام يمين", "ورا شمال", "ورا يمين")
+        if ((0..3).none { tirePsi(it) != null }) {
+            tireTitle.text = tr("الكاوتش", "Tires")
+            val anyWarnGlobal = (num("tireWarn")?.toInt() ?: 0) != 0
+            for (i in 0..3) {
+                val v = tireViews[i] ?: continue
+                val w = tireWarn(i)
+                val bad = w != null && w != 0
+                v.text = when { w == null -> "–"; bad -> "⚠"; else -> "✓" }
+                v.setTextColor(when { bad -> 0xFFE5484D.toInt(); w == null -> th.muted; else -> th.good })
+                if (bad && i !in tireAlerted) {
+                    tireAlerted += i
+                    say(tr("خلي بالك، الكاوتش ال${tireNames[i]} ضغطه واطي.",
+                        "Heads up: the ${listOf("front left", "front right", "rear left", "rear right")[i]} tire looks low."))
+                }
+                if (!bad) tireAlerted -= i
+            }
+            if (anyWarnGlobal && (0..3).none { (tireWarn(it) ?: 0) != 0 } && -1 !in tireAlerted) {
+                tireAlerted += -1
+                say(tr("خلي بالك، العربية بتقول إن فيه كاوتش ضغطه واطي.", "Heads up: the car reports a low tire."))
+            }
+            return
+        }
+        tireTitle.text = tr("الكاوتش · ضغط psi / حرارة", "Tires · psi / temp")
+        val names = tireNames
         for (i in 0..3) {
             val psi = tirePsi(i)
             val v = tireViews[i] ?: continue
@@ -674,7 +706,11 @@ class MainActivity : Activity() {
         }
     }
 
-    fun tiresSummary(): String = (0..3).joinToString(", ") { i ->
+    fun tiresSummary(): String = if ((0..3).none { tirePsi(it) != null })
+        "(indirect TPMS, no pressure numbers) " + (0..3).joinToString(", ") { i ->
+            CarProps.TIRE_KEYS[i] + " " + when (tireWarn(i)) { null -> "unknown"; 0 -> "ok"; else -> "LOW" }
+        } + if ((num("tireWarn")?.toInt() ?: 0) != 0) ", car tire warning ON" else ""
+    else (0..3).joinToString(", ") { i ->
         CarProps.TIRE_KEYS[i] + " " + (tirePsi(i)?.let { String.format(Locale.US, "%.0f psi", it) } ?: "?") +
             (num("tpmsT${CarProps.TIRE_KEYS[i]}")?.let { " ${it.toInt()}°" } ?: "")
     }
