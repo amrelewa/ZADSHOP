@@ -660,7 +660,8 @@ class MainActivity : Activity() {
         for (i in 0..3) {
             val psi = tirePsi(i)
             val v = tireViews[i] ?: continue
-            val temp = num("tpmsT${CarProps.TIRE_KEYS[i]}")?.toInt()
+            // 0 = no reading from the sensor (parked / not transmitted yet)
+            val temp = num("tpmsT${CarProps.TIRE_KEYS[i]}")?.toInt()?.takeIf { it != 0 && psi != null }
             v.text = (psi?.let { String.format(Locale.US, "%.0f", it) } ?: "–") +
                 (temp?.let { "\n$it°" } ?: "")
             val low = psi != null && psi < 28f

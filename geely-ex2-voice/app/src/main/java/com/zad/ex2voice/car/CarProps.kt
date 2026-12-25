@@ -196,6 +196,10 @@ object CarProps {
         PropSpec("avmMode", AVM_SHOW_MODE, intArrayOf(AREA_GLOBAL), "INFO_ID_AVM_SHOW_MODE"),
         PropSpec("tirePressure", TIRE_PRESSURE, TIRE_AREAS, "TIRE_PRESSURE (kPa, FL/FR/RL/RR)"),
         PropSpec("tireWarn", TIRE_PRESS_WARN, intArrayOf(AREA_GLOBAL), "IPKWARN_TIRE_PRESS_WARN"),
+        PropSpec("tireState", 0x2140800d, intArrayOf(AREA_GLOBAL), "BODY_TIRE_PRESSURE_STATE"),
+        PropSpec("itpmsWarn", 0x2740a827, TIRE_AREAS, "ITPMS_TYRE_WARN (indirect, FL/FR/RL/RR)"),
+        PropSpec("itpmsStatus", 0x2140a80b, intArrayOf(AREA_GLOBAL), "ITPMS_REQUEST_STATUS"),
+        PropSpec("tpmsSystem", 0x2140a482, intArrayOf(AREA_GLOBAL), "TPMSSENSOR_SYSTEM_STATUS"),
     ) + TIRE_KEYS.indices.flatMap { i ->
         val k = TIRE_KEYS[i]
         listOf(
