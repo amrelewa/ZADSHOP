@@ -660,7 +660,9 @@ class MainActivity : Activity() {
         for (i in 0..3) {
             val psi = tirePsi(i)
             val v = tireViews[i] ?: continue
-            v.text = psi?.let { String.format(Locale.US, "%.0f", it) } ?: "–"
+            val temp = num("tpmsT${CarProps.TIRE_KEYS[i]}")?.toInt()
+            v.text = (psi?.let { String.format(Locale.US, "%.0f", it) } ?: "–") +
+                (temp?.let { "\n$it°" } ?: "")
             val low = psi != null && psi < 28f
             v.setTextColor(if (low) 0xFFE5484D.toInt() else th.text)
             if (psi != null && psi < 26f && i !in tireAlerted) {
@@ -1351,7 +1353,7 @@ class MainActivity : Activity() {
         row.addView(doors, lp(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
         // tires: 2×2 like the car seen from above (front row on top)
         val tires = card()
-        tireTitle = text(14f, th.muted, value = tr("الكاوتش · psi", "Tires · psi"))
+        tireTitle = text(14f, th.muted, value = tr("الكاوتش · ضغط psi / حرارة", "Tires · psi / temp"))
         tires.addView(tireTitle)
         for (r in 0..1) {
             val tr0 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
