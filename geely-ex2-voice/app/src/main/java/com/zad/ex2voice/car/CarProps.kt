@@ -204,7 +204,7 @@ object CarProps {
             PropSpec("tpmsW$k", TPMS_WARN[i], intArrayOf(AREA_GLOBAL), "TPMSWARN_PRESSURE_$k"),
             PropSpec("tpmsL$k", TPMS_LEAK[i], intArrayOf(AREA_GLOBAL), "TPMSSENSOR_FASTLEAKW_$k"),
         )
-    )
+    }
 
     /** Whitelist. CarBridge throws if asked for anything else. */
     val ALLOWED_IDS: Set<Int> = READ_SPECS.map { it.id }.toSet() + setOf(
