@@ -90,6 +90,16 @@ object CarProps {
     const val AVM_SHOW_MODE = 0x2140a668
     const val TURN_LEFT = 2
 
+    // ---------------- Tires (read-only, from the car's property dump) ----------------
+    const val TIRE_PRESSURE = 0x17600309               // standard float kPa, areas FL 0x1, FR 0x2, RL 0x4, RR 0x8
+    val TIRE_AREAS = intArrayOf(0x1, 0x2, 0x4, 0x8)
+    val TPMS_PRESSURE = intArrayOf(0x2140a456, 0x2140a457, 0x2140a458, 0x2140a459)   // TPMSPRESSURE_FL/FR/RL/RR
+    val TPMS_TEMP = intArrayOf(0x2140a460, 0x2140a461, 0x2140a462, 0x2140a463)       // TPMSTEMP_*
+    val TPMS_WARN = intArrayOf(0x2140a464, 0x2140a465, 0x2140a466, 0x2140a467)       // TPMSWARN_PRESSURE_*
+    val TPMS_LEAK = intArrayOf(0x2140a472, 0x2140a473, 0x2140a474, 0x2140a475)       // TPMSSENSOR_FASTLEAKW_*
+    const val TIRE_PRESS_WARN = 0x2140a573             // IPKWARN_TIRE_PRESS_WARN
+    val TIRE_KEYS = listOf("FL", "FR", "RL", "RR")
+
     // ---------------- READ + WRITE later (climate) ----------------
     const val HVAC_POWER_ON = 0x2140102E
     const val HVAC_AC_ON = 0x21401023
@@ -184,6 +194,16 @@ object CarProps {
         PropSpec("radarFront", RADAR_FRONT_ACTIVE, intArrayOf(AREA_GLOBAL), "DRIVE_RADAR_FRONT_ACTIVE_ON"),
         PropSpec("avmFrom", AVM_DISPLAY_SWITCH_FROM, intArrayOf(AREA_GLOBAL), "AVM_DISPLAY_SWITCH_FROM"),
         PropSpec("avmMode", AVM_SHOW_MODE, intArrayOf(AREA_GLOBAL), "INFO_ID_AVM_SHOW_MODE"),
+        PropSpec("tirePressure", TIRE_PRESSURE, TIRE_AREAS, "TIRE_PRESSURE (kPa, FL/FR/RL/RR)"),
+        PropSpec("tireWarn", TIRE_PRESS_WARN, intArrayOf(AREA_GLOBAL), "IPKWARN_TIRE_PRESS_WARN"),
+    ) + TIRE_KEYS.indices.flatMap { i ->
+        val k = TIRE_KEYS[i]
+        listOf(
+            PropSpec("tpmsP$k", TPMS_PRESSURE[i], intArrayOf(AREA_GLOBAL), "TPMSPRESSURE_$k"),
+            PropSpec("tpmsT$k", TPMS_TEMP[i], intArrayOf(AREA_GLOBAL), "TPMSTEMP_$k"),
+            PropSpec("tpmsW$k", TPMS_WARN[i], intArrayOf(AREA_GLOBAL), "TPMSWARN_PRESSURE_$k"),
+            PropSpec("tpmsL$k", TPMS_LEAK[i], intArrayOf(AREA_GLOBAL), "TPMSSENSOR_FASTLEAKW_$k"),
+        )
     )
 
     /** Whitelist. CarBridge throws if asked for anything else. */

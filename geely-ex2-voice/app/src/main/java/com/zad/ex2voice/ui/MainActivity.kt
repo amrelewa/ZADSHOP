@@ -92,6 +92,9 @@ class MainActivity : Activity() {
     private lateinit var odoView: TextView
     private lateinit var outsideView: TextView
     private lateinit var doorsView: TextView
+    private val tireViews = arrayOfNulls<TextView>(4)
+    private lateinit var tireTitle: TextView
+    private val tireAlerted = mutableSetOf<Int>()
     private lateinit var windowsStatus: TextView
     private val windowSliders = HashMap<Int, WindowSliderView>()
 
@@ -420,6 +423,7 @@ class MainActivity : Activity() {
             repo.currentTempC()?.let { parts += "set temp ${fmtC(it)}°C" }
             num("fan")?.let { parts += "fan ${it.toInt()}" }
             parts += "recirculation ${if (on("recirc")) "on" else "off"}"
+            parts += "tires " + tiresSummary()
             parts += "wifi ${if (wifi.isEnabled) "on" + (wifi.currentSsid()?.let { " ($it)" } ?: "") else "off"}"
             parts.joinToString(", ")
         }
@@ -633,6 +637,43 @@ class MainActivity : Activity() {
         }
         if (!ok) say(tr("مش لاقي إعدادات محرك الصوت. اتأكد إن Speech Services by Google متسطّب.",
             "Couldn't open the voice engine settings. Is Speech Services by Google installed?"), 6000, speak = false)
+    }
+
+    // ------------------------------------------------------------------ tires
+
+    /** Pressure in psi for tire i (0 FL, 1 FR, 2 RL, 3 RR), from the standard or the TPMS property. */
+    private fun tirePsi(i: Int): Float? {
+        val std = repo.get("tirePressure")[CarProps.TIRE_AREAS[i]]?.takeIf { it.error == null }?.value as? Number
+        std?.toFloat()?.takeIf { it in 80f..450f }?.let { return it * 0.145038f }
+        val raw = (num("tpmsP${CarProps.TIRE_KEYS[i]}"))?.toFloat() ?: return null
+        return when {
+            raw in 80f..450f -> raw * 0.145038f      // kPa
+            raw in 10f..60f -> raw                   // already psi
+            raw in 0.8f..5f -> raw * 14.5038f        // bar
+            else -> null
+        }
+    }
+
+    private fun renderTires() {
+        if (tireViews[0] == null) return
+        val names = listOf("قدّام شمال", "قدّام يمين", "ورا شمال", "ورا يمين")
+        for (i in 0..3) {
+            val psi = tirePsi(i)
+            val v = tireViews[i] ?: continue
+            v.text = psi?.let { String.format(Locale.US, "%.0f", it) } ?: "–"
+            val low = psi != null && psi < 28f
+            v.setTextColor(if (low) 0xFFE5484D.toInt() else th.text)
+            if (psi != null && psi < 26f && i !in tireAlerted) {
+                tireAlerted += i
+                say(tr("خلي بالك، الكاوتش ال${names[i]} ضغطه واطي: ${psi.toInt()} psi.",
+                    "Heads up: the ${listOf("front left", "front right", "rear left", "rear right")[i]} tire is low, ${psi.toInt()} psi."))
+            }
+        }
+    }
+
+    fun tiresSummary(): String = (0..3).joinToString(", ") { i ->
+        CarProps.TIRE_KEYS[i] + " " + (tirePsi(i)?.let { String.format(Locale.US, "%.0f psi", it) } ?: "?") +
+            (num("tpmsT${CarProps.TIRE_KEYS[i]}")?.let { " ${it.toInt()}°" } ?: "")
     }
 
     private fun fmtC(c: Float) = if (c % 1f == 0f) c.toInt().toString() else String.format(Locale.US, "%.1f", c)
@@ -953,6 +994,8 @@ class MainActivity : Activity() {
             else -> perDoor.filter { (it.value as Number).toInt() != 1 }
                 .joinToString(tr("، ", ", ")) { Lang.t(doorNames[it.areaId] ?: "?") } + tr(" مفتوح", " open")
         }
+
+        renderTires()
 
         // windows (0 closed … 100 open)
         val win = repo.get("windowPos")
@@ -1306,6 +1349,20 @@ class MainActivity : Activity() {
         doorsView = text(22f, th.text, bold = true)
         doors.addView(doorsView, lp(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         row.addView(doors, lp(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+        // tires: 2×2 like the car seen from above (front row on top)
+        val tires = card()
+        tireTitle = text(14f, th.muted, value = tr("الكاوتش · psi", "Tires · psi"))
+        tires.addView(tireTitle)
+        for (r in 0..1) {
+            val tr0 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (c in 0..1) {
+                val i = r * 2 + c
+                tireViews[i] = text(20f, th.text, bold = true).apply { gravity = Gravity.CENTER }
+                tr0.addView(tireViews[i], lp(0, WRAP_CONTENT, 1f))
+            }
+            tires.addView(tr0, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) })
+        }
+        row.addView(tires, lp(0, WRAP_CONTENT, 1.3f).apply { marginStart = dp(12) })
         col.addView(row, lp(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
 
         // windows: 4 draggable windows (up = close, down = open), sent on release
