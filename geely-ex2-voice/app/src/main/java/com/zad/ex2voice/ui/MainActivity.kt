@@ -378,6 +378,28 @@ class MainActivity : Activity() {
         say(text, (2500L + text.length * 70L).coerceAtMost(20_000L))
     }
 
+    private fun cameraScan() {
+        val tv = TextView(this).apply {
+            text = tr("بيفحص…", "Scanning…"); textSize = 12f; setTextIsSelectable(true)
+            setTextColor(th.text); setPadding(dp(16), dp(8), dp(16), dp(8)); typeface = android.graphics.Typeface.MONOSPACE
+        }
+        val sv = ScrollView(this).apply { addView(tv) }
+        var report = ""
+        AlertDialog.Builder(this)
+            .setTitle(tr("فحص نظام الكاميرات", "Camera system scan"))
+            .setView(sv)
+            .setPositiveButton(tr("نسخ", "Copy")) { _, _ ->
+                val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("camscan", report))
+            }
+            .setNegativeButton(tr("قفل", "Close"), null)
+            .show()
+        Thread {
+            report = try { com.zad.ex2voice.cam.CameraScan.run(this) } catch (t: Throwable) { "error: $t" }
+            runOnUiThread { tv.text = report + "\n(saved: /sdcard/ex2_camscan.txt)" }
+        }.start()
+    }
+
     private fun aiKeyDialog() {
         val input = EditText(this).apply {
             hint = "sk-ant-..."
@@ -1314,6 +1336,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 12, 11, tr("المساعد الذكي (Claude): " + (if (assistant.ready) "شغّال ✓" else "حط المفتاح"),
             "AI assistant (Claude): " + (if (assistant.ready) "on ✓" else "add API key")))
         m.menu.add(0, 13, 12, tr("كاميرا النقطة العميا (الإشارات)", "Blind-spot cameras (turn signals)"))
+        m.menu.add(0, 14, 13, tr("فحص نظام الكاميرات (للداش كام)", "Camera system scan (dashcam)"))
         m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
         m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
         m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))
@@ -1331,6 +1354,7 @@ class MainActivity : Activity() {
                 8 -> downloadVoiceModel()
                 12 -> aiKeyDialog()
                 13 -> blindSpotSetup()
+                14 -> cameraScan()
                 11 -> openTtsSettings()
                 10 -> {
                     Lang.set(this, !Lang.en)

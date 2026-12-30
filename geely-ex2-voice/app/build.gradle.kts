@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 44
-        versionName = "3.14-itpms"
+        versionCode = 45
+        versionName = "3.15-camscan"
     }
 
     signingConfigs {
