@@ -21,8 +21,8 @@ android {
         applicationId = "com.zad.ex2voice"
         minSdk = 28
         targetSdk = 28
-        versionCode = 45
-        versionName = "3.15-camscan"
+        versionCode = 46
+        versionName = "3.16-phone"
     }
 
     signingConfigs {
@@ -76,6 +76,7 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     // AI assistant: Claude via the official Anthropic Java SDK
     implementation("com.anthropic:anthropic-java:3.3.0")
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 if (!hasPlatformKey) {

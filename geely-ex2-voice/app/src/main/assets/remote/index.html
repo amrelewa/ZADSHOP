@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EX2">
+<link rel="manifest" href="/manifest.json">
+<title>EX2</title>
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --text:#f2f3f5; --muted:#8b909a; --accent:#4f8cff; --good:#30c16f; --bad:#e5484d; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+         padding:max(16px, env(safe-area-inset-top)) 16px 32px; }
+  h1 { font-size:22px; margin:4px 0 14px; display:flex; justify-content:space-between; align-items:center; }
+  #conn { font-size:13px; color:var(--muted); font-weight:normal; }
+  .card { background:var(--card); border-radius:18px; padding:16px; margin-bottom:12px; }
+  .title { color:var(--muted); font-size:14px; margin-bottom:8px; }
+  .big { font-size:40px; font-weight:700; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row > * { flex:1; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { background:#262a33; color:var(--text); border:0; border-radius:14px; padding:14px 8px; font-size:16px; font-weight:600; }
+  button:active { transform:scale(.97); opacity:.8; }
+  button.on { background:var(--accent); }
+  button.sm { flex:0 0 52px; font-size:24px; padding:8px; }
+  .val { text-align:center; font-size:28px; font-weight:700; }
+  .muted { color:var(--muted); font-size:14px; }
+  input { width:100%; background:#262a33; color:var(--text); border:0; border-radius:14px; padding:14px; font-size:16px; }
+  #toast { position:fixed; bottom:20px; left:16px; right:16px; background:#333a; backdrop-filter:blur(8px); padding:12px 16px;
+           border-radius:14px; text-align:center; opacity:0; transition:opacity .3s; pointer-events:none; }
+  #reply { margin-top:10px; white-space:pre-wrap; }
+  .win { text-align:center; }
+  .win b { display:block; font-size:20px; }
+  #nokey { display:none; }
+</style>
+</head>
+<body>
+<h1><span>EX2 ⚡</span><span id="conn">…</span></h1>
+
+<div class="card" id="nokey">
+  <div class="title">مش متوصّل</div>
+  امسح الـQR اللي على شاشة العربية من ⚙ ← «التحكم من الموبايل».
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><div class="title">البطارية</div><div class="big" id="bat">–</div></div>
+    <div><div class="title">المسافة</div><div class="big" id="range">–</div></div>
+  </div>
+  <div class="muted" id="state">–</div>
+</div>
+
+<div class="card">
+  <div class="title">التكييف <span id="inside"></span></div>
+  <div class="grid2" style="margin-bottom:10px">
+    <button id="bPower" onclick="climate({power:!S.climate.power})">تشغيل</button>
+    <button id="bAc" onclick="climate({ac:!S.climate.ac})">A/C</button>
+  </div>
+  <div class="row" style="margin-bottom:10px">
+    <button class="sm" onclick="climate({temp:(S.climate.temp||22)-0.5})">−</button>
+    <div class="val" id="temp">–</div>
+    <button class="sm" onclick="climate({temp:(S.climate.temp||22)+0.5})">+</button>
+  </div>
+  <div class="row" style="margin-bottom:10px">
+    <button class="sm" onclick="climate({fan:Math.max(1,(S.climate.fan||1)-1)})">−</button>
+    <div class="val" id="fan">–</div>
+    <button class="sm" onclick="climate({fan:(S.climate.fan||0)+1})">+</button>
+  </div>
+  <button id="bRecirc" style="width:100%" onclick="climate({recirc:!S.climate.recirc})">تدوير الهوا</button>
+</div>
+
+<div class="card">
+  <div class="title">الإزاز</div>
+  <div class="grid2" id="wins" style="margin-bottom:10px"></div>
+  <div class="grid2">
+    <button onclick="windows('all',0)">اقفل الكل</button>
+    <button onclick="windows('all',100)">افتح الكل</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="title">الأبواب: <span id="doors">–</span></div>
+  <button style="width:100%" onclick="post('/lock',{lock:true}).then(r=>toast(r.message||'اتبعت'))">🔒 اقفل العربية</button>
+</div>
+
+<div class="card">
+  <div class="title">الكاوتش</div>
+  <div id="tires" class="muted">–</div>
+</div>
+
+<div class="card">
+  <div class="title">اسأل المساعد / ابعت للعربية</div>
+  <input id="msg" placeholder="مثلاً: شغّل التكييف على 21 / الطريق للشغل عامل إيه؟">
+  <div class="grid2" style="margin-top:10px">
+    <button onclick="ask()">اسأل</button>
+    <button onclick="sayIt()">قولها في العربية</button>
+  </div>
+  <div id="reply" class="muted"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const params = new URLSearchParams(location.search);
+if (params.get('k')) { localStorage.setItem('ex2key', params.get('k')); history.replaceState(null, '', '/'); }
+const KEY = localStorage.getItem('ex2key') || '';
+if (!KEY) document.getElementById('nokey').style.display = 'block';
+let S = { climate:{} };
+
+function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(()=>e.style.opacity = 0, 2500); }
+async function api(method, path, body) {
+  const r = await fetch('/api' + path, { method, headers:{ 'X-Key':KEY, 'Content-Type':'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { document.getElementById('nokey').style.display = 'block'; throw new Error('key'); }
+  return r.json();
+}
+const post = (p, b) => api('POST', p, b).catch(e => { toast('مش قادر أوصل للعربية'); return {}; });
+
+async function refresh() {
+  try {
+    S = await api('GET', '/status');
+    document.getElementById('conn').textContent = '● متوصّل';
+    document.getElementById('conn').style.color = 'var(--good)';
+    render();
+  } catch (e) {
+    document.getElementById('conn').textContent = '● مش متوصّل';
+    document.getElementById('conn').style.color = 'var(--bad)';
+  }
+}
+function set(id, v) { document.getElementById(id).textContent = v; }
+function render() {
+  set('bat', S.battery != null ? S.battery + '%' : '–');
+  set('range', S.range != null ? S.range + ' كم' : '–');
+  set('state', (S.parked ? 'راكنة' : 'ماشية ' + (S.speed||0) + ' كم/س') + (S.outside != null ? ' · برّه ' + S.outside + '°' : ''));
+  const c = S.climate || {};
+  set('temp', c.temp != null ? c.temp + '°' : '–');
+  set('fan', c.fan != null ? '🌀 ' + c.fan : '–');
+  document.getElementById('bPower').className = c.power ? 'on' : '';
+  document.getElementById('bPower').textContent = c.power ? 'التكييف شغّال' : 'شغّل التكييف';
+  document.getElementById('bAc').className = c.ac ? 'on' : '';
+  document.getElementById('bRecirc').className = c.recirc ? 'on' : '';
+  set('doors', S.doors || '–');
+  set('tires', S.tires || '–');
+  const names = { FL:'قدّام شمال', FR:'قدّام يمين', RL:'ورا شمال', RR:'ورا يمين' };
+  const w = document.getElementById('wins'); w.innerHTML = '';
+  for (const k of ['FL','FR','RL','RR']) {
+    const v = (S.windows||{})[k];
+    const b = document.createElement('button'); b.className = 'win';
+    b.innerHTML = names[k] + '<b>' + (v == null ? '–' : v <= 2 ? 'مقفول' : v + '%') + '</b>';
+    b.onclick = () => windows(k, v != null && v > 2 ? 0 : 100);
+    w.appendChild(b);
+  }
+}
+async function climate(o) {
+  if (o.temp != null) o.temp = Math.round(o.temp * 2) / 2;
+  Object.assign(S.climate, o); render();
+  const r = await post('/climate', o); toast(r.message || 'اتبعت');
+  setTimeout(refresh, 1500);
+}
+async function windows(which, percent) {
+  const r = await post('/windows', { which, percent }); toast(r.message || 'اتبعت');
+  setTimeout(refresh, 2000);
+}
+async function ask() {
+  const t = document.getElementById('msg').value.trim(); if (!t) return;
+  set('reply', '…');
+  const r = await post('/ask', { text:t });
+  set('reply', r.reply || r.error || '');
+  refresh();
+}
+async function sayIt() {
+  const t = document.getElementById('msg').value.trim(); if (!t) return;
+  const r = await post('/say', { text:t }); toast(r.message || 'اتبعت');
+}
+refresh(); setInterval(refresh, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

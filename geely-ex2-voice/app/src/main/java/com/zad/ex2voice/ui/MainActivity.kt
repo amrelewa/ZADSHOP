@@ -158,6 +158,8 @@ class MainActivity : Activity() {
                 com.zad.ex2voice.cam.BlindSpotService.start(this)
         }
         repo.start()
+        remote = com.zad.ex2voice.remote.RemoteServer(this, remoteApi)
+        if (remote.prefs.getBoolean("enabled", false)) remote.start()
         handler.post(tick)
         // Morning briefing on the first start of the day (gives TTS + weather a moment first).
         handler.postDelayed({ assistant.maybeMorningBriefing(::aiReply) }, 9000)
@@ -169,6 +171,7 @@ class MainActivity : Activity() {
         try { weatherSvc.stop() } catch (_: Throwable) {}
         try { voiceKeyReceiver?.let { unregisterReceiver(it) } } catch (_: Throwable) {}
         try { voice.stop() } catch (_: Throwable) {}
+        try { if (::remote.isInitialized) remote.stop() } catch (_: Throwable) {}
         repo.removeListener(onUpdate)
         repo.stop()
         super.onDestroy()
@@ -377,6 +380,131 @@ class MainActivity : Activity() {
         listenAfterSpeech = assistant.awaitingAnswer && voice.ttsReady
         say(text, (2500L + text.length * 70L).coerceAtMost(20_000L))
     }
+
+    // ------------------------------------------------------------------ phone control (local network)
+
+    private lateinit var remote: com.zad.ex2voice.remote.RemoteServer
+
+    private val remoteApi = object : com.zad.ex2voice.remote.RemoteServer.Api {
+        override fun handle(method: String, path: String, body: String): Pair<Int, String> {
+            val req = try { org.json.JSONObject(body.ifBlank { "{}" }) } catch (_: Throwable) { org.json.JSONObject() }
+            fun ok(msg: String) = 200 to org.json.JSONObject().put("message", msg).toString()
+            return when ("$method $path") {
+                "GET /status" -> 200 to onMain { remoteStatus().toString() }
+                "POST /climate" -> {
+                    val r = aiActions.climate(
+                        if (req.has("power")) req.getBoolean("power") else null,
+                        if (req.has("ac")) req.getBoolean("ac") else null,
+                        if (req.has("temp")) req.getDouble("temp").toFloat() else null,
+                        if (req.has("fan")) req.getInt("fan") else null,
+                        if (req.has("recirc")) req.getBoolean("recirc") else null,
+                    )
+                    ok(if (r.startsWith("sent")) "اتبعت للتكييف ✓" else r)
+                }
+                "POST /windows" -> {
+                    val which = req.optString("which", "all")
+                    val pct = req.optInt("percent", 0).coerceIn(0, 100)
+                    val single = mapOf("FL" to 0, "FR" to 1, "RL" to 2, "RR" to 3)[which]
+                    if (single != null) onMain {
+                        repo.writesEnabled = true
+                        val names = listOf("قدّام شمال", "قدّام يمين", "ورا شمال", "ورا يمين")
+                        repo.setWindow(CarProps.WINDOW_AREAS[single], names[single], pct); render()
+                    } else aiActions.windows(which, pct)
+                    ok(if (pct == 0) "بيقفل الإزاز ✓" else "بيفتح الإزاز ✓")
+                }
+                "POST /lock" -> {
+                    // lock only from the phone; unlocking stays with the car key
+                    val sent = onMain { repo.writesEnabled = true; repo.setDoorsLocked(true) }
+                    ok(if (sent) "بيقفل العربية ✓" else "العربية مش راكنة، مقدرش أقفلها")
+                }
+                "POST /say" -> {
+                    val t = req.optString("text").take(200)
+                    if (t.isBlank()) 400 to "{}" else { onMain { say("📱 $t", 8000) }; ok("الأفاتار قالها ✓") }
+                }
+                "POST /ask" -> {
+                    val t = req.optString("text").take(500)
+                    if (!assistant.ready) return ok("المساعد مش متفعّل، حط مفتاح Claude من الإعدادات.")
+                    val latch = java.util.concurrent.CountDownLatch(1)
+                    var reply = ""
+                    onMain { assistant.ask(t) { r -> reply = r; latch.countDown() } }
+                    latch.await(60, java.util.concurrent.TimeUnit.SECONDS)
+                    200 to org.json.JSONObject().put("reply", reply.ifBlank { "مفيش رد، جرّب تاني." }).toString()
+                }
+                else -> 404 to """{"error":"unknown"}"""
+            }
+        }
+    }
+
+    private fun remoteStatus(): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        num("socPct")?.toFloat()?.takeIf { it in 1f..100f }?.let { o.put("battery", it.toInt()) }
+        num("range")?.let { o.put("range", it.toInt()) }
+        o.put("speed", ((num("speed")?.toFloat() ?: 0f) * 3.6f).toInt())
+        o.put("parked", repo.isParked())
+        outsideTemp()?.let { o.put("outside", it.toInt()) }
+        o.put("climate", org.json.JSONObject().apply {
+            put("power", on("hvacPower")); put("ac", on("acOn")); put("recirc", on("recirc"))
+            repo.currentTempC()?.let { put("temp", it.toDouble()) }
+            num("fan")?.let { put("fan", it.toInt()) }
+        })
+        val win = repo.get("windowPos")
+        o.put("windows", org.json.JSONObject().apply {
+            CarProps.WINDOW_AREAS.forEachIndexed { i, a ->
+                (win[a]?.takeIf { it.error == null }?.value as? Number)?.let { put(CarProps.TIRE_KEYS[i], it.toInt()) }
+            }
+        })
+        if (::doorsView.isInitialized) o.put("doors", doorsView.text.toString())
+        o.put("tires", (0..3).joinToString(" · ") { i ->
+            listOf("قدّام شمال", "قدّام يمين", "ورا شمال", "ورا يمين")[i] + " " +
+                (tirePsi(i)?.let { String.format(Locale.US, "%.0f psi", it) } ?: when (tireWarn(i)) { null -> "–"; 0 -> "✓"; else -> "⚠" })
+        })
+        return o
+    }
+
+    private fun remoteDialog() {
+        val p = remote.prefs
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val info = TextView(this).apply { textSize = 15f; setTextColor(th.text) }
+        val qr = android.widget.ImageView(this)
+        col.addView(info)
+        col.addView(qr, LinearLayout.LayoutParams(dp(260), dp(260)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(10) })
+        fun refresh() {
+            val on = p.getBoolean("enabled", false) && remote.running
+            val addrs = com.zad.ex2voice.remote.RemoteServer.addresses()
+            val url = addrs.firstOrNull()?.let { "http://${it.second}:${com.zad.ex2voice.remote.RemoteServer.PORT}/?k=${remote.token}" }
+            info.text = if (!on) tr("مقفول. دوس «تشغيل».", "Off. Tap Turn on.") else if (url == null)
+                tr("الشاشة مش متوصلة بأي Wi‑Fi. وصّلها بالهوت سبوت بتاع تليفونك الأول.", "Not on any Wi‑Fi. Connect to your phone's hotspot first.")
+            else tr("1) خلي التليفون على نفس الـWi‑Fi (أو الهوت سبوت بتاعه)\n2) امسح الكود بكاميرا التليفون\n3) من المتصفح: Add to Home Screen\n\n",
+                    "1) Phone on the same Wi‑Fi (or its hotspot)\n2) Scan with the phone camera\n3) Browser: Add to Home Screen\n\n") +
+                addrs.joinToString("\n") { "${it.first}: http://${it.second}:${com.zad.ex2voice.remote.RemoteServer.PORT}" } +
+                tr("\nآخر اتصال: ", "\nLast client: ") + remote.lastClient
+            qr.setImageBitmap(if (on && url != null) qrBitmap(url) else null)
+        }
+        refresh()
+        val d = AlertDialog.Builder(this)
+            .setTitle(tr("التحكم من الموبايل", "Phone control"))
+            .setView(ScrollView(this).apply { addView(col) })
+            .setPositiveButton(tr("تشغيل", "Turn on"), null)
+            .setNeutralButton(tr("كود جديد", "New code"), null)
+            .setNegativeButton(tr("إيقاف", "Turn off"), null)
+            .show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            p.edit().putBoolean("enabled", true).apply(); remote.start(); handler.postDelayed({ refresh() }, 400)
+        }
+        d.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            p.edit().putBoolean("enabled", false).apply(); remote.stop(); refresh()
+        }
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            remote.newToken(); refresh()   // old phones must scan again
+        }
+    }
+
+    private fun qrBitmap(text: String): android.graphics.Bitmap? = try {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 520, 520)
+        val bmp = android.graphics.Bitmap.createBitmap(m.width, m.height, android.graphics.Bitmap.Config.RGB_565)
+        for (x in 0 until m.width) for (y in 0 until m.height) bmp.setPixel(x, y, if (m.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+        bmp
+    } catch (_: Throwable) { null }
 
     private fun cameraScan() {
         val tv = TextView(this).apply {
@@ -1337,6 +1465,7 @@ class MainActivity : Activity() {
             "AI assistant (Claude): " + (if (assistant.ready) "on ✓" else "add API key")))
         m.menu.add(0, 13, 12, tr("كاميرا النقطة العميا (الإشارات)", "Blind-spot cameras (turn signals)"))
         m.menu.add(0, 14, 13, tr("فحص نظام الكاميرات (للداش كام)", "Camera system scan (dashcam)"))
+        m.menu.add(0, 15, 14, tr("التحكم من الموبايل 📱", "Phone control 📱"))
         m.menu.add(0, 4, 3, Lang.t("غيّر الجو (تجربة)"))
         m.menu.add(0, 5, 4, Lang.t("اختبار الصوت (زي زرار الدريكسيون)"))
         m.menu.add(0, 6, 5, Lang.t("حالة الصوت"))
@@ -1355,6 +1484,7 @@ class MainActivity : Activity() {
                 12 -> aiKeyDialog()
                 13 -> blindSpotSetup()
                 14 -> cameraScan()
+                15 -> remoteDialog()
                 11 -> openTtsSettings()
                 10 -> {
                     Lang.set(this, !Lang.en)
